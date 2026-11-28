@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Renders the vector logo (src/DeadlockServerSelector/Logo.xaml) into the app icon and README images.
+    Run from the repo root (see README, "Logo and icon").
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Page Include="..\..\src\DeadlockServerSelector\Logo.xaml" Link="Logo.xaml" />
+  </ItemGroup>
+
+</Project>

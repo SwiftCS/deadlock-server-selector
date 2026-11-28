@@ -1,0 +1,742 @@
+<Window x:Class="DeadlockServerSelector.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:DeadlockServerSelector"
+        x:Name="Root"
+        Title="Deadlock Server Selector"
+        Width="790" Height="660"
+        WindowStyle="None" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
+        Background="#0B0C0E"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+        Foreground="#EDEFF2"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True">
+
+    <!-- Normal (non-transparent) window so Windows can use ClearType text, a native shadow
+         and, on Windows 11, rounded corners. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="38" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1"
+                      CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Theme.xaml" />
+                <ResourceDictionary Source="Logo.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- One region card -->
+            <DataTemplate x:Key="PopCard" DataType="{x:Type local:PopItem}">
+                <Border x:Name="Card" Background="{StaticResource CardBg}" CornerRadius="8"
+                        Padding="16,10,14,10" Margin="0,0,8,6" BorderThickness="1" BorderBrush="Transparent">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="76" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="TitleText" Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Code}" FontSize="10.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource Faint}" Margin="7,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,1,0,0" />
+                        </StackPanel>
+
+                        <Border x:Name="Pill" Grid.Column="1" CornerRadius="5" Padding="7,2" Margin="0,0,10,0"
+                                VerticalAlignment="Center" Background="{StaticResource BadSoft}">
+                            <TextBlock x:Name="PillText" Text="{Binding TagText}" FontSize="10" FontWeight="Bold"
+                                       Foreground="{StaticResource Bad}" />
+                        </Border>
+
+                        <TextBlock x:Name="PingText" Grid.Column="2" Text="{Binding PingText}" FontSize="13" FontWeight="SemiBold"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0"
+                                   Foreground="{StaticResource Faint}" />
+
+                        <CheckBox Grid.Column="3" Style="{StaticResource Switch}" IsChecked="{Binding Allowed, Mode=TwoWay}"
+                                  AutomationProperties.Name="{Binding AccessibleName}" ToolTip="On = you can be matched here" />
+                    </Grid>
+                </Border>
+                <DataTemplate.Triggers>
+                    <Trigger SourceName="Card" Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Card" Property="Background" Value="{StaticResource CardHover}" />
+                    </Trigger>
+                    <DataTrigger Binding="{Binding Allowed}" Value="False">
+                        <Setter TargetName="TitleText" Property="Foreground" Value="{StaticResource Muted}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding TagKind}" Value="">
+                        <Setter TargetName="Pill" Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding TagKind}" Value="pending">
+                        <Setter TargetName="Pill" Property="Background" Value="{StaticResource WarnSoft}" />
+                        <Setter TargetName="PillText" Property="Foreground" Value="{StaticResource Warn}" />
+                        <Setter TargetName="Card" Property="BorderBrush" Value="#3DE0B44C" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding TagKind}" Value="outdated">
+                        <Setter TargetName="Pill" Property="Background" Value="{StaticResource WarnSoft}" />
+                        <Setter TargetName="PillText" Property="Foreground" Value="{StaticResource Warn}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding PingLevel}" Value="good">
+                        <Setter TargetName="PingText" Property="Foreground" Value="{StaticResource Good}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding PingLevel}" Value="ok">
+                        <Setter TargetName="PingText" Property="Foreground" Value="{StaticResource Warn}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding PingLevel}" Value="bad">
+                        <Setter TargetName="PingText" Property="Foreground" Value="{StaticResource Bad}" />
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+
+            <!-- One row on the Credits page -->
+            <Style x:Key="CreditRow" TargetType="Border">
+                <Setter Property="Background" Value="{StaticResource CardBg}" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="Padding" Value="14,10" />
+                <Setter Property="Margin" Value="0,0,0,5" />
+            </Style>
+
+            <!-- Welcome intro: about 3.3 seconds, click or press a key to skip. Every animation has a From so it can replay. -->
+            <Storyboard x:Key="IntroStoryboard">
+                <!-- Badge scales in -->
+                <DoubleAnimation Storyboard.TargetName="IntroBadge" Storyboard.TargetProperty="Opacity" From="0" To="1" Duration="0:0:0.45" />
+                <DoubleAnimation Storyboard.TargetName="IntroBadge" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.6" To="1" Duration="0:0:0.7">
+                    <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.4" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="IntroBadge" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.6" To="1" Duration="0:0:0.7">
+                    <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.4" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+
+                <!-- Sunburst spins into place -->
+                <DoubleAnimation Storyboard.TargetName="IntroRays" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:0.25" Duration="0:0:0.6" />
+                <DoubleAnimation Storyboard.TargetName="IntroRays" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" From="-120" To="0" BeginTime="0:0:0.25" Duration="0:0:1.05">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+
+                <!-- Globe pops -->
+                <DoubleAnimation Storyboard.TargetName="IntroGlobe" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:0.35" Duration="0:0:0.3" />
+                <DoubleAnimation Storyboard.TargetName="IntroGlobe" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.3" To="1" BeginTime="0:0:0.35" Duration="0:0:0.6">
+                    <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.5" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="IntroGlobe" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.3" To="1" BeginTime="0:0:0.35" Duration="0:0:0.6">
+                    <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.5" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+
+                <!-- Server marker drops in, then pings -->
+                <DoubleAnimation Storyboard.TargetName="IntroMarker" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:0.85" Duration="0:0:0.2" />
+                <DoubleAnimation Storyboard.TargetName="IntroMarker" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="-34" To="0" BeginTime="0:0:0.85" Duration="0:0:0.45">
+                    <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.6" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="IntroPing" Storyboard.TargetProperty="Opacity">
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+                    <DiscreteDoubleKeyFrame KeyTime="0:0:1.2" Value="0.9" />
+                    <EasingDoubleKeyFrame KeyTime="0:0:1.85" Value="0"><EasingDoubleKeyFrame.EasingFunction><CubicEase EasingMode="EaseOut" /></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                </DoubleAnimationUsingKeyFrames>
+                <DoubleAnimation Storyboard.TargetName="IntroPing" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1" To="3.4" BeginTime="0:0:1.2" Duration="0:0:0.65">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="IntroPing" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1" To="3.4" BeginTime="0:0:1.2" Duration="0:0:0.65">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+
+                <!-- Glow behind the logo -->
+                <DoubleAnimationUsingKeyFrames Storyboard.TargetName="IntroGlow" Storyboard.TargetProperty="Opacity">
+                    <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+                    <EasingDoubleKeyFrame KeyTime="0:0:1.0" Value="0.9"><EasingDoubleKeyFrame.EasingFunction><CubicEase EasingMode="EaseOut" /></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                    <EasingDoubleKeyFrame KeyTime="0:0:2.5" Value="0.45"><EasingDoubleKeyFrame.EasingFunction><SineEase EasingMode="EaseInOut" /></EasingDoubleKeyFrame.EasingFunction></EasingDoubleKeyFrame>
+                </DoubleAnimationUsingKeyFrames>
+                <DoubleAnimation Storyboard.TargetName="IntroGlow" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.4" To="1.15" Duration="0:0:1.9">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="IntroGlow" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.4" To="1.15" Duration="0:0:1.9">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+
+                <!-- Wordmark -->
+                <DoubleAnimation Storyboard.TargetName="IntroTitle" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:0.9" Duration="0:0:0.45" />
+                <DoubleAnimation Storyboard.TargetName="IntroTitle" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="14" To="0" BeginTime="0:0:0.9" Duration="0:0:0.55">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="IntroLine" Storyboard.TargetProperty="Width" From="0" To="200" BeginTime="0:0:1.2" Duration="0:0:0.6">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="IntroSub" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:1.45" Duration="0:0:0.4" />
+                <DoubleAnimation Storyboard.TargetName="IntroCredit" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:1.6" Duration="0:0:0.4" />
+                <DoubleAnimation Storyboard.TargetName="IntroSkip" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:1.6" Duration="0:0:0.4" />
+
+                <!-- Hand-off to the app -->
+                <DoubleAnimation Storyboard.TargetName="IntroStage" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="1" To="1.08" BeginTime="0:0:2.8" Duration="0:0:0.5">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseIn" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="IntroStage" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="1" To="1.08" BeginTime="0:0:2.8" Duration="0:0:0.5">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseIn" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="IntroLayer" Storyboard.TargetProperty="Opacity" From="1" To="0" BeginTime="0:0:2.8" Duration="0:0:0.5" />
+                <DoubleAnimation Storyboard.TargetName="MainContent" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:2.85" Duration="0:0:0.5" />
+                <DoubleAnimation Storyboard.TargetName="MainContent" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" From="0.97" To="1" BeginTime="0:0:2.85" Duration="0:0:0.55">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+                <DoubleAnimation Storyboard.TargetName="MainContent" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" From="0.97" To="1" BeginTime="0:0:2.85" Duration="0:0:0.55">
+                    <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
+                </DoubleAnimation>
+            </Storyboard>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border BorderBrush="{StaticResource Line}" BorderThickness="1">
+        <Grid>
+            <Grid x:Name="MainContent" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="38" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Title bar (the whole strip drags the window) -->
+                <Grid>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                        <Image Source="{StaticResource LogoImage}" Width="18" Height="18" />
+                        <TextBlock Text="Deadlock Server Selector" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
+                                   VerticalAlignment="Center" Margin="9,0,0,0" />
+                        <TextBlock Text="{Binding VersionText}" Foreground="{StaticResource Faint}" VerticalAlignment="Center" Margin="7,0,0,0" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <Button Style="{StaticResource IconButton}" Content="&#xE921;" Click="Minimize_Click"
+                                WindowChrome.IsHitTestVisibleInChrome="True"
+                                ToolTip="Minimize" AutomationProperties.Name="Minimize" />
+                        <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" Click="Close_Click" Margin="2,0,0,0"
+                                WindowChrome.IsHitTestVisibleInChrome="True"
+                                ToolTip="Close" AutomationProperties.Name="Close" />
+                    </StackPanel>
+                </Grid>
+                <Border Height="1" Background="{StaticResource Line}" VerticalAlignment="Bottom" />
+
+                <!-- Update bar: slides in when a newer release is on GitHub -->
+                <Border x:Name="UpdateBar" Grid.Row="1" Height="0" ClipToBounds="True">
+                    <Border x:Name="UpdateBarContent" VerticalAlignment="Top" Padding="16,9,12,9" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Color="#2A2212" Offset="0" />
+                                <GradientStop Color="#15140F" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{StaticResource Accent}"
+                                       VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding UpdateTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding UpdateDetail}" FontSize="12" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Style="{StaticResource BaseButton}" Content="What's new" Click="UpdateNotes_Click" IsEnabled="{Binding UpdateIdle}" />
+                                <Button Style="{StaticResource AccentButton}" Content="{Binding UpdateButtonText}" Margin="6,0,0,0"
+                                        Click="UpdateNow_Click" IsEnabled="{Binding UpdateIdle}" />
+                                <Button Style="{StaticResource IconButton}" Content="&#xE711;" Margin="4,0,0,0" Click="UpdateDismiss_Click"
+                                        IsEnabled="{Binding UpdateIdle}" ToolTip="Hide until next start" AutomationProperties.Name="Hide update message" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Border>
+
+                <Grid Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="1" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Sidebar: starts as an icon rail and slides open to full width -->
+                    <Border x:Name="Sidebar" Width="62" ClipToBounds="True">
+                        <DockPanel Margin="12,14,12,12">
+                            <Grid DockPanel.Dock="Top">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="38" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Image Source="{StaticResource LogoImage}" Width="38" Height="38" />
+                                <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                            Opacity="{Binding SidebarTextOpacity, ElementName=Root}">
+                                    <TextBlock Text="Server Selector" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding SummaryText}" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Style="{StaticResource SearchBox}" Margin="0,14,0,0"
+                                     TextChanged="SearchBox_TextChanged" GotKeyboardFocus="SearchBox_GotKeyboardFocus"
+                                     ToolTip="Search servers" AutomationProperties.Name="Search servers" />
+
+                            <!-- Collapse / expand toggle, pinned to the bottom of the sidebar -->
+                            <Button x:Name="SidebarToggle" DockPanel.Dock="Bottom" Style="{StaticResource NavButton}" Margin="0,8,0,0"
+                                    Click="SidebarToggle_Click" ToolTip="Expand sidebar (Ctrl+B)" AutomationProperties.Name="Toggle sidebar">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="24" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="ToggleChevron" Text="&#xE76B;" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                        <TextBlock.RenderTransform><RotateTransform Angle="180" /></TextBlock.RenderTransform>
+                                    </TextBlock>
+                                    <TextBlock Grid.Column="1" Text="Collapse" Margin="9,0,0,0" VerticalAlignment="Center"
+                                               Opacity="{Binding SidebarTextOpacity, ElementName=Root}" />
+                                </Grid>
+                            </Button>
+                            <Border DockPanel.Dock="Bottom" Height="1" Background="{StaticResource Line}" Margin="4,8,4,0" />
+
+                            <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <StackPanel Margin="0,12,0,0">
+                                <ListBox x:Name="PageList" Style="{StaticResource NavList}"
+                                         SelectionChanged="PageList_SelectionChanged" AutomationProperties.Name="Pages">
+                                    <ListBoxItem ToolTip="Servers" AutomationProperties.Name="Servers">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="&#xE701;" FontFamily="{StaticResource IconFont}" FontSize="12.5"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="Servers" Margin="9,0,0,0" VerticalAlignment="Center"
+                                                       Opacity="{Binding SidebarTextOpacity, ElementName=Root}" />
+                                        </Grid>
+                                    </ListBoxItem>
+                                    <ListBoxItem ToolTip="Settings" AutomationProperties.Name="Settings">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="12.5"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="Settings" Margin="9,0,0,0" VerticalAlignment="Center"
+                                                       Opacity="{Binding SidebarTextOpacity, ElementName=Root}" />
+                                        </Grid>
+                                    </ListBoxItem>
+                                    <ListBoxItem ToolTip="Credits" AutomationProperties.Name="Credits">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="24" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="&#xE734;" FontFamily="{StaticResource IconFont}" FontSize="12.5"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="Credits" Margin="9,0,0,0" VerticalAlignment="Center"
+                                                       Opacity="{Binding SidebarTextOpacity, ElementName=Root}" />
+                                        </Grid>
+                                    </ListBoxItem>
+                                </ListBox>
+
+                                <Grid Margin="0,14,0,6" Height="12">
+                                    <TextBlock Text="REGIONS" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Faint}"
+                                               Margin="5,0,0,0" Opacity="{Binding SidebarTextOpacity, ElementName=Root}" />
+                                    <Border Height="1" Background="{StaticResource Line}" Margin="4,0" VerticalAlignment="Center"
+                                            Opacity="{Binding SidebarRailOpacity, ElementName=Root}" />
+                                </Grid>
+
+                                <ListBox x:Name="RegionList" ItemsSource="{Binding Regions}" Style="{StaticResource NavList}"
+                                         SelectionChanged="RegionList_SelectionChanged" AutomationProperties.Name="Filter by region">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:RegionFilter}">
+                                            <Grid ToolTip="{Binding Name}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="24" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border x:Name="Badge" Height="20" CornerRadius="5" Background="{StaticResource CardHover}">
+                                                    <Grid>
+                                                        <TextBlock x:Name="BadgeText" Text="{Binding Short}" FontSize="9.5" FontWeight="Bold"
+                                                                   Foreground="{StaticResource Muted}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        <TextBlock x:Name="BadgeIcon" Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="10.5"
+                                                                   Foreground="{StaticResource Muted}" Visibility="Collapsed"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" Margin="9,0,0,0" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Opacity="{Binding SidebarTextOpacity, ElementName=Root}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding CountText}" FontSize="10.5" Margin="4,0,2,0"
+                                                           Foreground="{StaticResource Faint}" VerticalAlignment="Center"
+                                                           Opacity="{Binding SidebarTextOpacity, ElementName=Root}" />
+                                            </Grid>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsAll}" Value="True">
+                                                    <Setter TargetName="BadgeText" Property="Visibility" Value="Collapsed" />
+                                                    <Setter TargetName="BadgeIcon" Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                    <Setter TargetName="Badge" Property="Background" Value="#33E3B04B" />
+                                                    <Setter TargetName="BadgeText" Property="Foreground" Value="{StaticResource Accent}" />
+                                                    <Setter TargetName="BadgeIcon" Property="Foreground" Value="{StaticResource Accent}" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Background="{StaticResource Line}" />
+
+                    <!-- Servers page -->
+                    <Grid x:Name="ServersPage" Grid.Column="2" Margin="20,14,12,12">
+                        <Grid.RenderTransform><TranslateTransform /></Grid.RenderTransform>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Margin="0,0,8,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Servers" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="Switch off the regions you don't want to play in, click Apply, then restart Deadlock."
+                                           FontSize="12" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button x:Name="MoreButton" Grid.Column="1" Style="{StaticResource SecondaryButton}" Padding="10,5"
+                                    VerticalAlignment="Top" Click="MoreButton_Click" IsEnabled="{Binding IsIdle}"
+                                    ToolTip="Show region presets" AutomationProperties.Name="Region presets">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE71C;" FontFamily="{StaticResource IconFont}" FontSize="11.5"
+                                               Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+                                    <TextBlock Text="More" Margin="7,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="MoreChevron" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="9.5"
+                                               Margin="7,1,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                        <TextBlock.RenderTransform><RotateTransform /></TextBlock.RenderTransform>
+                                    </TextBlock>
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE72C;" FontSize="12" Height="30" Margin="6,0,0,0"
+                                    VerticalAlignment="Top" Click="Refresh_Click" IsEnabled="{Binding IsIdle}"
+                                    ToolTip="Reload servers and pings" AutomationProperties.Name="Reload servers and pings" />
+                        </Grid>
+
+                        <!-- All presets live here; closed until More is clicked -->
+                        <Border x:Name="MorePanel" Grid.Row="1" Height="0" Opacity="0" ClipToBounds="True" Margin="0,0,8,0">
+                            <Border x:Name="MoreChips" Margin="0,10,0,0" VerticalAlignment="Top" Background="{StaticResource CardBg}"
+                                    BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="9" Padding="10,10,4,4">
+                                <Border.RenderTransform><TranslateTransform /></Border.RenderTransform>
+                                <StackPanel>
+                                    <TextBlock Text="PLAY ONLY IN" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Faint}" Margin="2,0,0,7" />
+                                    <WrapPanel>
+                                        <Button Style="{StaticResource ChipButton}" Content="Europe" CommandParameter="Europe" Click="RegionOnly_Click" IsEnabled="{Binding IsIdle}" />
+                                        <Button Style="{StaticResource ChipButton}" Content="North America" CommandParameter="NorthAmerica" Click="RegionOnly_Click" IsEnabled="{Binding IsIdle}" />
+                                        <Button Style="{StaticResource ChipButton}" Content="South America" CommandParameter="SouthAmerica" Click="RegionOnly_Click" IsEnabled="{Binding IsIdle}" />
+                                        <Button Style="{StaticResource ChipButton}" Content="Asia" CommandParameter="Asia" Click="RegionOnly_Click" IsEnabled="{Binding IsIdle}" />
+                                        <Button Style="{StaticResource ChipButton}" Content="Oceania" CommandParameter="Oceania" Click="RegionOnly_Click" IsEnabled="{Binding IsIdle}" />
+                                        <Button Style="{StaticResource ChipButton}" Content="Middle East" CommandParameter="MiddleEast" Click="RegionOnly_Click" IsEnabled="{Binding IsIdle}" />
+                                        <Button Style="{StaticResource ChipButton}" Content="Africa" CommandParameter="Africa" Click="RegionOnly_Click" IsEnabled="{Binding IsIdle}" />
+                                    </WrapPanel>
+                                    <TextBlock Text="QUICK" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Faint}" Margin="2,4,0,7" />
+                                    <WrapPanel>
+                                        <Button Style="{StaticResource ChipButton}" Content="Block Middle East" Click="BlockMiddleEast_Click" IsEnabled="{Binding IsIdle}" />
+                                        <Button Style="{StaticResource ChipButton}" Content="Allow all" Click="AllowAll_Click" IsEnabled="{Binding IsIdle}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                        </Border>
+
+                        <ScrollViewer Grid.Row="2" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                      IsEnabled="{Binding IsIdle}">
+                            <ItemsControl ItemsSource="{Binding View}" ItemTemplate="{StaticResource PopCard}" Focusable="False">
+                                <ItemsControl.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.HeaderTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Margin="2,8,0,6">
+                                                    <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="Bold"
+                                                               Foreground="{StaticResource Muted}" />
+                                                    <TextBlock Text="{Binding ItemCount}" FontSize="11.5"
+                                                               Foreground="{StaticResource Faint}" Margin="7,0,0,0" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </GroupStyle.HeaderTemplate>
+                                    </GroupStyle>
+                                </ItemsControl.GroupStyle>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <TextBlock Grid.Row="2" Text="{Binding EmptyText}" Foreground="{StaticResource Muted}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+                        <Grid Grid.Row="3" Margin="0,10,8,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding StatusText}" FontSize="12.5" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" Margin="0,0,10,0" ToolTip="{Binding StatusText}" />
+                            <Button Grid.Column="1" Style="{StaticResource BaseButton}" Padding="8,5" Margin="0,0,6,0" Click="OpenSettings_Click"
+                                    ToolTip="Which programs the blocks apply to. Click to change." AutomationProperties.Name="Block scope settings">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE7FC;" FontFamily="{StaticResource IconFont}" FontSize="12"
+                                               Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding ScopeText}" FontSize="11.5" Foreground="{StaticResource Muted}"
+                                               Margin="6,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Content="Unblock all"
+                                    Click="UnblockAll_Click" IsEnabled="{Binding IsIdle}" />
+                            <Button Grid.Column="3" Style="{StaticResource AccentButton}" Content="Apply" Margin="6,0,0,0"
+                                    Click="Apply_Click" IsEnabled="{Binding CanApply}" />
+                        </Grid>
+                    </Grid>
+
+                    <!-- Settings page -->
+                    <Grid x:Name="SettingsPage" Grid.Column="2" Margin="20,14,20,12" Visibility="Collapsed">
+                        <Grid.RenderTransform><TranslateTransform /></Grid.RenderTransform>
+                        <StackPanel>
+                            <TextBlock Text="Settings" FontSize="18" FontWeight="SemiBold" />
+                            <TextBlock Text="Changes here take effect the next time you click Apply on the Servers page."
+                                       FontSize="12" Foreground="{StaticResource Muted}" Margin="0,2,0,14" TextWrapping="Wrap" />
+
+                            <Border Style="{StaticResource CreditRow}" Padding="16,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,16,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="Only affect Deadlock" FontSize="13" FontWeight="SemiBold" />
+                                            <TextBlock Text="RECOMMENDED" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Accent}"
+                                                       Margin="8,1,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="Blocks apply to deadlock.exe only, so CS2 and other games still use every region. Turn it off to block the regions for every program."
+                                                   FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding OnlyDeadlock, Mode=TwoWay}"
+                                              IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Only affect Deadlock" />
+                                </Grid>
+                            </Border>
+
+                            <Border Style="{StaticResource CreditRow}" Padding="16,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,16,0">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="Deadlock location" FontSize="13" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding ExeStateText}" FontSize="9.5" FontWeight="Bold"
+                                                       Margin="8,1,0,0" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource Bad}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ExeFound}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource Good}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding DeadlockExeText}" FontSize="11.5" Foreground="{StaticResource Muted}"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding DeadlockExeText}" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Find again" Click="DetectExe_Click"
+                                                IsEnabled="{Binding IsIdle}" />
+                                        <Button Style="{StaticResource SecondaryButton}" Content="Browse..." Margin="6,0,0,0" Click="BrowseExe_Click"
+                                                IsEnabled="{Binding IsIdle}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+
+                            <Border Style="{StaticResource CreditRow}" Padding="16,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,16,0">
+                                        <TextBlock Text="Check for updates on start" FontSize="13" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding UpdateStatusText}" FontSize="12" Foreground="{StaticResource Muted}"
+                                                   TextWrapping="Wrap" Margin="0,3,0,0" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Content="Check now" Margin="0,0,14,0"
+                                            VerticalAlignment="Center" Click="CheckUpdates_Click" IsEnabled="{Binding UpdateIdle}" />
+                                    <CheckBox Grid.Column="2" Style="{StaticResource Switch}" IsChecked="{Binding CheckForUpdates, Mode=TwoWay}"
+                                              AutomationProperties.Name="Check for updates on start" />
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="Deadlock measures pings when it starts, so restart the game after you apply changes."
+                                       FontSize="11.5" Foreground="{StaticResource Faint}" TextWrapping="Wrap" Margin="2,10,0,0" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Credits page -->
+                    <Grid x:Name="CreditsPage" Grid.Column="2" Margin="20,14,12,12" Visibility="Collapsed">
+                        <Grid.RenderTransform><TranslateTransform /></Grid.RenderTransform>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel MaxWidth="440" Margin="0,6,8,6" VerticalAlignment="Center">
+                                <Grid Width="140" Height="100" HorizontalAlignment="Center">
+                                    <Ellipse Width="140" Height="140" Margin="-20" Opacity="0.55" IsHitTestVisible="False">
+                                        <Ellipse.Fill>
+                                            <RadialGradientBrush>
+                                                <GradientStop Color="#55E3B04B" Offset="0" />
+                                                <GradientStop Color="#00E3B04B" Offset="1" />
+                                            </RadialGradientBrush>
+                                        </Ellipse.Fill>
+                                    </Ellipse>
+                                    <Image Source="{StaticResource LogoImage}" Width="72" Height="72" />
+                                </Grid>
+                                <TextBlock Text="SERVER SELECTOR" FontSize="20" FontFamily="Bahnschrift SemiBold SemiCondensed, Segoe UI"
+                                           Foreground="#F2DCA6" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                                <TextBlock FontSize="11.5" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,2,0,16">
+                                    <Run Text="for Deadlock" /><Run Text="  ·  " /><Run Text="{Binding VersionText, Mode=OneWay}" />
+                                </TextBlock>
+
+                                <Border Style="{StaticResource CreditRow}">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="Created by" FontWeight="SemiBold" />
+                                            <TextBlock Text="CREATOR" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Faint}" Margin="7,1,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="SwiftCS" HorizontalAlignment="Right" FontWeight="SemiBold" Foreground="{StaticResource Accent}" />
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource CreditRow}">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="Built with" FontWeight="SemiBold" />
+                                            <TextBlock Text="AI" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Faint}" Margin="7,1,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="Claude by Anthropic" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" />
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource CreditRow}">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="Server data" FontWeight="SemiBold" />
+                                            <TextBlock Text="SOURCE" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Faint}" Margin="7,1,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="Steam Datagram Relay" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" />
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource CreditRow}">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="Made with" FontWeight="SemiBold" />
+                                            <TextBlock Text="FRAMEWORK" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Faint}" Margin="7,1,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text=".NET 8 and WPF" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" />
+                                    </Grid>
+                                </Border>
+                                <Border Style="{StaticResource CreditRow}">
+                                    <Grid>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="License" FontWeight="SemiBold" />
+                                            <TextBlock Text="OPEN SOURCE" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Faint}" Margin="7,1,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <TextBlock Text="MIT" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" />
+                                    </Grid>
+                                </Border>
+
+                                <TextBlock Text="Not affiliated with or endorsed by Valve. Deadlock and Steam are trademarks of Valve Corporation."
+                                           FontSize="11" Foreground="{StaticResource Faint}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,12" />
+                                <Button Style="{StaticResource SecondaryButton}" Content="Replay intro" HorizontalAlignment="Center" Click="ReplayIntro_Click" />
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Grid>
+
+            <!-- Welcome intro overlay -->
+            <Border x:Name="IntroLayer" Background="{StaticResource IntroBg}" Cursor="Hand"
+                    MouseLeftButtonDown="IntroLayer_MouseLeftButtonDown">
+                <Grid>
+                    <Grid x:Name="IntroStage" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Grid.RenderTransform><ScaleTransform /></Grid.RenderTransform>
+                        <StackPanel>
+                            <Grid Width="220" Height="140" HorizontalAlignment="Center">
+                                <Ellipse x:Name="IntroGlow" Width="240" Height="240" Margin="-10,-50" Opacity="0"
+                                         RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                                    <Ellipse.RenderTransform><ScaleTransform /></Ellipse.RenderTransform>
+                                    <Ellipse.Fill>
+                                        <RadialGradientBrush>
+                                            <GradientStop Color="#66E3B04B" Offset="0" />
+                                            <GradientStop Color="#1AE3B04B" Offset="0.45" />
+                                            <GradientStop Color="#00E3B04B" Offset="1" />
+                                        </RadialGradientBrush>
+                                    </Ellipse.Fill>
+                                </Ellipse>
+
+                                <!-- The logo, layer by layer (110 x 110) -->
+                                <Grid Width="110" Height="110">
+                                    <Image x:Name="IntroBadge" Source="{StaticResource LogoBadgeImage}" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                                        <Image.RenderTransform><ScaleTransform /></Image.RenderTransform>
+                                    </Image>
+                                    <Image x:Name="IntroRays" Source="{StaticResource LogoRaysImage}" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                                        <Image.RenderTransform><RotateTransform /></Image.RenderTransform>
+                                    </Image>
+                                    <Image x:Name="IntroGlobe" Source="{StaticResource LogoGlobeImage}" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                                        <Image.RenderTransform><ScaleTransform /></Image.RenderTransform>
+                                    </Image>
+                                    <Image x:Name="IntroMarker" Source="{StaticResource LogoMarkerImage}" Opacity="0">
+                                        <Image.RenderTransform><TranslateTransform /></Image.RenderTransform>
+                                    </Image>
+                                    <!-- Ping ring centred on the marker (176,80 of 256 = 75.6,34.4 of 110) -->
+                                    <Canvas IsHitTestVisible="False">
+                                        <Ellipse x:Name="IntroPing" Width="16" Height="16" Canvas.Left="67.6" Canvas.Top="26.4"
+                                                 Stroke="#F6DB93" StrokeThickness="1.5" Opacity="0" RenderTransformOrigin="0.5,0.5">
+                                            <Ellipse.RenderTransform><ScaleTransform /></Ellipse.RenderTransform>
+                                        </Ellipse>
+                                    </Canvas>
+                                </Grid>
+                            </Grid>
+                            <TextBlock x:Name="IntroTitle" Text="SERVER SELECTOR" FontSize="30"
+                                       FontFamily="Bahnschrift SemiBold SemiCondensed, Segoe UI" Foreground="#F2DCA6"
+                                       TextOptions.TextFormattingMode="Ideal"
+                                       HorizontalAlignment="Center" Margin="0,6,0,0" Opacity="0">
+                                <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
+                            </TextBlock>
+                            <Border x:Name="IntroLine" Height="2" Width="0" Margin="0,12,0,10" HorizontalAlignment="Center" CornerRadius="1">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#00E3B04B" Offset="0" />
+                                        <GradientStop Color="#FFE3B04B" Offset="0.5" />
+                                        <GradientStop Color="#00E3B04B" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                            <TextBlock x:Name="IntroSub" Text="F O R   D E A D L O C K" FontSize="11" FontWeight="SemiBold"
+                                       Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Opacity="0" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Name="IntroCredit" Text="made by SwiftCS  ·  built with Claude" FontSize="11"
+                               Foreground="{StaticResource Faint}" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                               Margin="0,0,0,24" Opacity="0" />
+                    <TextBlock x:Name="IntroSkip" Text="Click to skip" FontSize="10.5" Foreground="{StaticResource Faint}"
+                               HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,18,14" Opacity="0" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

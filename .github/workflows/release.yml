@@ -1,0 +1,67 @@
+# Builds the release zips, smoke-tests them, and publishes a GitHub release when a version tag is pushed.
+#   git tag v0.5.0
+#   git push origin v0.5.0
+# Release notes come from release-notes/<tag>.md if it exists.
+# "Run workflow" (manual) builds and tests only, and uploads the zips as a workflow artifact.
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build zips
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            ./scripts/package.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
+          } else {
+            ./scripts/package.ps1
+          }
+
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          foreach ($dir in Get-ChildItem dist -Directory) {
+            $report = Join-Path $env:RUNNER_TEMP "$($dir.Name).txt"
+            $exe = Join-Path $dir.FullName 'DeadlockServerSelector.exe'
+            $p = Start-Process $exe -ArgumentList '--selftest', "`"$report`"" -PassThru -Wait
+            "$($dir.Name): exit $($p.ExitCode)"
+            if (Test-Path $report) { Get-Content $report }
+            if ($p.ExitCode -ne 0) { throw "Self-test failed for $($dir.Name)" }
+          }
+
+      - name: Upload build (manual runs)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-zips
+          path: dist/*.zip
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $notes = "release-notes/$tag.md"
+          $zips = Get-ChildItem dist -Filter *.zip | ForEach-Object { $_.FullName }
+          if (Test-Path $notes) {
+            gh release create $tag @zips --title "Deadlock Server Selector $tag" --notes-file $notes
+          } else {
+            gh release create $tag @zips --title "Deadlock Server Selector $tag" --generate-notes
+          }

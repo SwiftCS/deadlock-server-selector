@@ -1,0 +1,107 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Original app logo (256 x 256): an art-deco brass badge with a sunburst, a globe and a
+        selected-server marker. Each layer is its own drawing so the intro can animate them
+        separately; LogoImage stacks them all. tools/IconExport renders the .ico and README
+        images from this file.
+    -->
+
+    <LinearGradientBrush x:Key="LogoGold" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#F6DB93" Offset="0" />
+        <GradientStop Color="#D9A84E" Offset="0.45" />
+        <GradientStop Color="#9C6B22" Offset="0.75" />
+        <GradientStop Color="#E8C272" Offset="1" />
+    </LinearGradientBrush>
+
+    <RadialGradientBrush x:Key="LogoFace" Center="0.5,0.42" GradientOrigin="0.5,0.35" RadiusX="0.7" RadiusY="0.7">
+        <GradientStop Color="#221C12" Offset="0" />
+        <GradientStop Color="#0C0B09" Offset="1" />
+    </RadialGradientBrush>
+
+    <!-- Keeps every layer on the same 256 x 256 canvas so they line up. -->
+    <RectangleGeometry x:Key="LogoBounds" Rect="0,0,256,256" />
+
+    <DrawingGroup x:Key="LogoBadgeDrawing">
+        <GeometryDrawing Brush="Transparent" Geometry="{StaticResource LogoBounds}" />
+        <!-- Chamfered badge with a heavy brass rim -->
+        <GeometryDrawing Brush="{StaticResource LogoFace}"
+                         Geometry="M42,8 L214,8 L248,42 L248,214 L214,248 L42,248 L8,214 L8,42 Z">
+            <GeometryDrawing.Pen>
+                <Pen Brush="{StaticResource LogoGold}" Thickness="9" LineJoin="Miter" />
+            </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <!-- Thin inner deco line -->
+        <GeometryDrawing Geometry="M50,23 L206,23 L233,50 L233,206 L206,233 L50,233 L23,206 L23,50 Z">
+            <GeometryDrawing.Pen>
+                <Pen Brush="#99D9A84E" Thickness="2" LineJoin="Miter" />
+            </GeometryDrawing.Pen>
+        </GeometryDrawing>
+    </DrawingGroup>
+
+    <DrawingGroup x:Key="LogoRaysDrawing">
+        <GeometryDrawing Brush="Transparent" Geometry="{StaticResource LogoBounds}" />
+        <GeometryDrawing Geometry="M196,128 L226,128 M193.7,110.4 L211.1,105.7 M186.9,94 L212.9,79 M176.1,79.9 L188.8,67.2 M162,69.1 L177,43.1 M145.6,62.3 L150.3,44.9 M128,60 L128,30 M110.4,62.3 L105.7,44.9 M94,69.1 L79,43.1 M79.9,79.9 L67.2,67.2 M69.1,94 L43.1,79 M62.3,110.4 L44.9,105.7 M60,128 L30,128 M62.3,145.6 L44.9,150.3 M69.1,162 L43.1,177 M79.9,176.1 L67.2,188.8 M94,186.9 L79,212.9 M110.4,193.7 L105.7,211.1 M128,196 L128,226 M145.6,193.7 L150.3,211.1 M162,186.9 L177,212.9 M176.1,176.1 L188.8,188.8 M186.9,162 L212.9,177 M193.7,145.6 L211.1,150.3">
+            <GeometryDrawing.Pen>
+                <Pen Brush="#80D9A84E" Thickness="4" StartLineCap="Round" EndLineCap="Round" />
+            </GeometryDrawing.Pen>
+        </GeometryDrawing>
+    </DrawingGroup>
+
+    <DrawingGroup x:Key="LogoGlobeDrawing">
+        <GeometryDrawing Brush="Transparent" Geometry="{StaticResource LogoBounds}" />
+        <GeometryDrawing Brush="#120F0B">
+            <GeometryDrawing.Geometry>
+                <EllipseGeometry Center="128,128" RadiusX="58" RadiusY="58" />
+            </GeometryDrawing.Geometry>
+            <GeometryDrawing.Pen>
+                <Pen Brush="{StaticResource LogoGold}" Thickness="8" />
+            </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing>
+            <GeometryDrawing.Geometry>
+                <GeometryGroup>
+                    <EllipseGeometry Center="128,128" RadiusX="25" RadiusY="58" />
+                    <LineGeometry StartPoint="128,70" EndPoint="128,186" />
+                    <LineGeometry StartPoint="70,128" EndPoint="186,128" />
+                    <LineGeometry StartPoint="78,100" EndPoint="178,100" />
+                    <LineGeometry StartPoint="78,156" EndPoint="178,156" />
+                </GeometryGroup>
+            </GeometryDrawing.Geometry>
+            <GeometryDrawing.Pen>
+                <Pen Brush="{StaticResource LogoGold}" Thickness="4.5" />
+            </GeometryDrawing.Pen>
+        </GeometryDrawing>
+    </DrawingGroup>
+
+    <DrawingGroup x:Key="LogoMarkerDrawing">
+        <GeometryDrawing Brush="Transparent" Geometry="{StaticResource LogoBounds}" />
+        <!-- Selected-server marker -->
+        <GeometryDrawing Brush="#F6DB93" Geometry="M176,58 L198,80 L176,102 L154,80 Z">
+            <GeometryDrawing.Pen>
+                <Pen Brush="#0C0B09" Thickness="6" LineJoin="Miter" />
+            </GeometryDrawing.Pen>
+        </GeometryDrawing>
+        <GeometryDrawing Brush="#9C6B22" Geometry="M176,71 L185,80 L176,89 L167,80 Z" />
+    </DrawingGroup>
+
+    <!-- Layers on their own, for the intro animation -->
+    <DrawingImage x:Key="LogoBadgeImage" Drawing="{StaticResource LogoBadgeDrawing}" />
+    <DrawingImage x:Key="LogoRaysImage" Drawing="{StaticResource LogoRaysDrawing}" />
+    <DrawingImage x:Key="LogoGlobeImage" Drawing="{StaticResource LogoGlobeDrawing}" />
+    <DrawingImage x:Key="LogoMarkerImage" Drawing="{StaticResource LogoMarkerDrawing}" />
+
+    <!-- The full logo -->
+    <DrawingImage x:Key="LogoImage">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <StaticResource ResourceKey="LogoBadgeDrawing" />
+                <StaticResource ResourceKey="LogoRaysDrawing" />
+                <StaticResource ResourceKey="LogoGlobeDrawing" />
+                <StaticResource ResourceKey="LogoMarkerDrawing" />
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+
+</ResourceDictionary>

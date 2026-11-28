@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <AssemblyName>DeadlockServerSelector</AssemblyName>
+    <RootNamespace>DeadlockServerSelector</RootNamespace>
+    <Product>Deadlock Server Selector</Product>
+    <Version>0.4.1</Version>
+    <!-- "full" or "lite" for release zips (scripts/package.ps1); empty for local builds. The updater uses it. -->
+    <ReleaseFlavor Condition="'$(ReleaseFlavor)' == ''"></ReleaseFlavor>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ReleaseFlavor" Value="$(ReleaseFlavor)" />
+  </ItemGroup>
+
+  <!-- Smaller release builds. The app is English-only, so skip .NET's translated resource packs. -->
+  <PropertyGroup>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Framework files a self-contained build carries but this WPF app never loads: WinForms and a debugger helper. -->
+    <UnusedFrameworkFiles>;System.Windows.Forms;System.Windows.Forms.Design;System.Windows.Forms.Design.Editors;System.Windows.Forms.Primitives;WindowsFormsIntegration;Microsoft.VisualBasic.Forms;System.Design;System.Drawing.Design;Microsoft.DiaSymReader.Native.amd64;</UnusedFrameworkFiles>
+  </PropertyGroup>
+
+  <Target Name="DropUnusedFrameworkFiles" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="$(UnusedFrameworkFiles.Contains(';%(Filename);'))" />
+    </ItemGroup>
+  </Target>
+
+</Project>
