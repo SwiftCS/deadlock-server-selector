@@ -89,7 +89,7 @@ public static class Program
         });
         text.Children.Add(new TextBlock
         {
-            Text = "P I C K   Y O U R   S E R V E R   R E G I O N",
+            Text = "F O R   G A M E S   W I T H O U T   A   R E G I O N   S E L E C T",
             FontFamily = new FontFamily("Segoe UI Semibold"),
             FontSize = 20,
             Margin = new Thickness(4, 0, 0, 0),

@@ -46,8 +46,8 @@ public sealed class PopItem : INotifyPropertyChanged
         get
         {
             var place = Country.Length > 0 ? Country : RegionName;
-            var relays = Pop.RelayIps.Count == 1 ? "1 relay" : $"{Pop.RelayIps.Count} relays";
-            return $"{place}  ·  {relays}";
+            var detail = Pop.Detail ?? (Pop.RelayIps.Count == 1 ? "1 relay" : $"{Pop.RelayIps.Count} relays");
+            return $"{place}  ·  {detail}";
         }
     }
 
@@ -110,7 +110,8 @@ public sealed class PopItem : INotifyPropertyChanged
         Notify(nameof(PingSort));
     }
 
-    public string PingText => !_pinged ? "..." : _ping is { } ms ? $"{ms} ms" : "no reply";
+    // "n/a" when the region has nothing to ping (some cloud regions); "no reply" when its hosts didn't answer.
+    public string PingText => !_pinged ? "..." : _ping is { } ms ? $"{ms} ms" : Pop.PingHosts.Count == 0 ? "n/a" : "no reply";
 
     /// <summary>"good", "ok", "bad" or "none", used for the ping colour.</summary>
     public string PingLevel => !_pinged || _ping is null ? "none" : _ping < 80 ? "good" : _ping < 150 ? "ok" : "bad";

@@ -410,8 +410,28 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Servers" FontSize="18" FontWeight="SemiBold" />
-                                <TextBlock Text="Switch off the regions you don't want to play in, click Apply, then restart Deadlock."
+                                <TextBlock Text="{Binding PageHint}"
                                            FontSize="12" Foreground="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                <ListBox x:Name="GameList" ItemsSource="{Binding Games}" Style="{StaticResource GameTabs}" Margin="0,10,0,0"
+                                         SelectionChanged="GameList_SelectionChanged" AutomationProperties.Name="Game">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:GameState}">
+                                            <StackPanel Orientation="Horizontal" ToolTip="{Binding Name}">
+                                                <Border x:Name="Badge" Width="24" Height="20" CornerRadius="5" Background="{StaticResource CardHover}">
+                                                    <TextBlock x:Name="BadgeText" Text="{Binding Badge}" FontSize="9.5" FontWeight="Bold"
+                                                               Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <TextBlock Text="{Binding Name}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                    <Setter TargetName="Badge" Property="Background" Value="#33E3B04B" />
+                                                    <Setter TargetName="BadgeText" Property="Foreground" Value="{StaticResource Accent}" />
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                             </StackPanel>
                             <Button x:Name="MoreButton" Grid.Column="1" Style="{StaticResource SecondaryButton}" Padding="10,5"
                                     VerticalAlignment="Top" Click="MoreButton_Click" IsEnabled="{Binding IsIdle}"
@@ -507,66 +527,80 @@
                     <!-- Settings page -->
                     <Grid x:Name="SettingsPage" Grid.Column="2" Margin="20,14,20,12" Visibility="Collapsed">
                         <Grid.RenderTransform><TranslateTransform /></Grid.RenderTransform>
-                        <StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,8,0">
                             <TextBlock Text="Settings" FontSize="18" FontWeight="SemiBold" />
                             <TextBlock Text="Changes here take effect the next time you click Apply on the Servers page."
                                        FontSize="12" Foreground="{StaticResource Muted}" Margin="0,2,0,14" TextWrapping="Wrap" />
 
-                            <Border Style="{StaticResource CreditRow}" Padding="16,12">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,16,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="Only affect Deadlock" FontSize="13" FontWeight="SemiBold" />
-                                            <TextBlock Text="RECOMMENDED" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Accent}"
-                                                       Margin="8,1,0,0" VerticalAlignment="Center" />
-                                        </StackPanel>
-                                        <TextBlock Text="Blocks apply to deadlock.exe only, so CS2 and other games still use every region. Turn it off to block the regions for every program."
-                                                   FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,0" />
-                                    </StackPanel>
-                                    <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding OnlyDeadlock, Mode=TwoWay}"
-                                              IsEnabled="{Binding IsIdle}" AutomationProperties.Name="Only affect Deadlock" />
-                                </Grid>
-                            </Border>
+                            <TextBlock Text="GAMES" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Faint}" Margin="2,0,0,7" />
+                            <ItemsControl ItemsSource="{Binding Games}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type local:GameState}">
+                                        <Border Style="{StaticResource CreditRow}" Padding="16,12" Margin="0,0,0,8">
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Border Width="24" Height="20" CornerRadius="5" Background="#33E3B04B">
+                                                        <TextBlock Text="{Binding Badge}" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Accent}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding ExeStateText}" FontSize="9.5" FontWeight="Bold" Margin="9,1,0,0" VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{StaticResource Bad}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding ExeFound}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{StaticResource Good}" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
 
-                            <Border Style="{StaticResource CreditRow}" Padding="16,12">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,16,0">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="Deadlock location" FontSize="13" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding ExeStateText}" FontSize="9.5" FontWeight="Bold"
-                                                       Margin="8,1,0,0" VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="{StaticResource Bad}" />
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding ExeFound}" Value="True">
-                                                                <Setter Property="Foreground" Value="{StaticResource Good}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding DeadlockExeText}" FontSize="11.5" Foreground="{StaticResource Muted}"
-                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding DeadlockExeText}" Margin="0,3,0,0" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Style="{StaticResource SecondaryButton}" Content="Find again" Click="DetectExe_Click"
-                                                IsEnabled="{Binding IsIdle}" />
-                                        <Button Style="{StaticResource SecondaryButton}" Content="Browse..." Margin="6,0,0,0" Click="BrowseExe_Click"
-                                                IsEnabled="{Binding IsIdle}" />
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
+                                                <Grid Margin="0,10,0,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Margin="0,0,16,0">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <TextBlock Text="{Binding OnlyLabel}" FontWeight="SemiBold" />
+                                                            <TextBlock Text="RECOMMENDED" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Accent}"
+                                                                       Margin="8,1,0,0" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding OnlyDescription}" FontSize="11.5" Foreground="{StaticResource Muted}"
+                                                                   TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                    </StackPanel>
+                                                    <CheckBox Grid.Column="1" Style="{StaticResource Switch}" IsChecked="{Binding OnlyThisGame, Mode=TwoWay}"
+                                                              IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                              AutomationProperties.Name="{Binding OnlyLabel}" />
+                                                </Grid>
 
+                                                <Border Height="1" Background="{StaticResource Line}" Margin="0,10" />
+
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding ExeText}" FontSize="11.5" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" ToolTip="{Binding ExeText}" Margin="0,0,16,0" />
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <Button Style="{StaticResource SecondaryButton}" Content="Find again" Click="DetectExe_Click"
+                                                                IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                                        <Button Style="{StaticResource SecondaryButton}" Content="Browse..." Margin="6,0,0,0" Click="BrowseExe_Click"
+                                                                IsEnabled="{Binding DataContext.IsIdle, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="APP" FontSize="10" FontWeight="Bold" Foreground="{StaticResource Faint}" Margin="2,8,0,7" />
                             <Border Style="{StaticResource CreditRow}" Padding="16,12">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
@@ -585,10 +619,10 @@
                                               AutomationProperties.Name="Check for updates on start" />
                                 </Grid>
                             </Border>
-
-                            <TextBlock Text="Deadlock measures pings when it starts, so restart the game after you apply changes."
+                            <TextBlock Text="Games measure pings when they start, so restart the game after you apply changes."
                                        FontSize="11.5" Foreground="{StaticResource Faint}" TextWrapping="Wrap" Margin="2,10,0,0" />
                         </StackPanel>
+                        </ScrollViewer>
                     </Grid>
 
                     <!-- Credits page -->
@@ -609,8 +643,9 @@
                                 </Grid>
                                 <TextBlock Text="UNIVERSAL SERVER SELECTOR" FontSize="20" FontFamily="Bahnschrift SemiBold SemiCondensed, Segoe UI"
                                            Foreground="#F2DCA6" HorizontalAlignment="Center" Margin="0,4,0,0" />
-                                <TextBlock FontSize="11.5" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,2,0,16">
-                                    <Run Text="Supports Deadlock" /><Run Text="  ·  " /><Run Text="{Binding VersionText, Mode=OneWay}" />
+                                <TextBlock Text="For games that don't have a region select" FontSize="12.5" Foreground="{StaticResource Text}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+                                <TextBlock FontSize="11.5" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,3,0,16">
+                                    <Run Text="Deadlock, Counter-Strike 2 and Overwatch" /><Run Text="  ·  " /><Run Text="{Binding VersionText, Mode=OneWay}" />
                                 </TextBlock>
 
                                 <Border Style="{StaticResource CreditRow}">
@@ -637,7 +672,7 @@
                                             <TextBlock Text="Server data" FontWeight="SemiBold" />
                                             <TextBlock Text="SOURCE" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Faint}" Margin="7,1,0,0" VerticalAlignment="Center" />
                                         </StackPanel>
-                                        <TextBlock Text="Steam Datagram Relay" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" />
+                                        <TextBlock Text="Steam, Google Cloud, AWS" HorizontalAlignment="Right" Foreground="{StaticResource Muted}" />
                                     </Grid>
                                 </Border>
                                 <Border Style="{StaticResource CreditRow}">
@@ -659,7 +694,7 @@
                                     </Grid>
                                 </Border>
 
-                                <TextBlock Text="Not affiliated with or endorsed by Valve. Deadlock and Steam are trademarks of Valve Corporation."
+                                <TextBlock Text="Not affiliated with or endorsed by Valve or Blizzard. Deadlock, Counter-Strike and Steam are trademarks of Valve Corporation; Overwatch is a trademark of Blizzard Entertainment."
                                            FontSize="11" Foreground="{StaticResource Faint}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,12" />
                                 <Button Style="{StaticResource SecondaryButton}" Content="Replay intro" HorizontalAlignment="Center" Click="ReplayIntro_Click" />
                             </StackPanel>
@@ -726,7 +761,7 @@
                                     </LinearGradientBrush>
                                 </Border.Background>
                             </Border>
-                            <TextBlock x:Name="IntroSub" Text="P I C K   Y O U R   R E G I O N" FontSize="11" FontWeight="SemiBold"
+                            <TextBlock x:Name="IntroSub" Text="F O R   G A M E S   W I T H O U T   A   R E G I O N   S E L E C T" FontSize="11" FontWeight="SemiBold"
                                        Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Opacity="0" />
                         </StackPanel>
                     </Grid>

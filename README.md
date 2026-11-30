@@ -2,27 +2,35 @@
 
 ![Universal Server Selector](assets/banner.png)
 
-**Pick which server regions your games can put you in.** A free, open-source Windows server selector for games that don't let you choose a region yourself.
+**A server selector for games that don't have a region select.**
 
-**Supported games:** Deadlock (more to come).
+Some games pick your server region for you, with no setting to change it. Universal Server Selector is a free, open-source Windows app that lets you choose, for example **Europe only** so you stop landing on Middle East servers.
 
-Deadlock has no region setting, so matchmaking sends you wherever your ping looks lowest. Universal Server Selector lets you choose, for example **Europe only** so you stop landing on Middle East servers.
+## Supported games
+
+| Game | Status | How regions are found |
+|---|---|---|
+| **Deadlock** | Supported | Steam's live relay list |
+| **Counter-Strike 2** | Supported | Steam's live relay list |
+| **Overwatch** | New, testing | Google Cloud and AWS official IP lists, plus Blizzard's own ranges |
 
 > Formerly **Deadlock Server Selector**. Old links to this repository redirect here.
 
-> Not affiliated with or endorsed by Valve. Deadlock and Steam are trademarks of Valve Corporation.
+> Not affiliated with or endorsed by Valve or Blizzard. Deadlock, Counter-Strike and Steam are trademarks of Valve Corporation. Overwatch is a trademark of Blizzard Entertainment.
 
 ## Features
 
-- **Every region, live.** The list comes straight from Steam, so new regions show up on their own, and it's grouped by continent.
+- **Several games, one app.** Switch games with the tabs at the top of the Servers page. Each game has its own regions, its own blocks and its own settings, and applying one game never touches another game's rules.
+- **Only affects that game.** By default each game's blocks apply to that game's exe only (for example `cs2.exe`), found automatically in your Steam libraries. Your other games and apps keep every region. You can switch a game to blocking for all programs in **Settings**.
+- **Every region, live.** Region lists come straight from Steam, so new regions show up on their own, grouped by continent.
 - **Live pings.** Each region shows a colour-coded ping (green, yellow, red), closest first.
 - **One switch per region.** Switch off what you don't want, click **Apply**, done.
-- **Only affects Deadlock.** By default the blocks apply to `deadlock.exe` only (found automatically in your Steam libraries), so CS2 and other games keep every region. You can switch to blocking for all programs in **Settings**.
 - **Presets.** The **More** panel has "play only in" presets for Europe, North America, South America, Asia, Oceania, Middle East and Africa, plus **Block Middle East** and **Allow all**.
 - **Shows what's pending.** Cards you've changed are tagged **WILL BLOCK** / **WILL UNBLOCK** until you apply. Blocked regions show a red **BLOCKED** tag.
 - **Dark, compact UI** with its own art-deco logo, a sidebar that starts as a slim icon strip and slides open (**Ctrl+B**), continent filters, search, an animated intro (click to skip; turned off when Windows animation effects are off), Settings and Credits pages.
-- **Knows when Deadlock is running** and tells you to restart it after applying.
-- **Safe to undo.** **Unblock all** removes every rule the app made. It never touches other firewall rules.
+- **Knows when a game is running** and tells you to restart it after applying.
+- **Safe to undo.** **Unblock all** removes every rule the app made for that game. It never touches other firewall rules.
+- **Updates itself.** Checks for a new release on start and can install it for you.
 
 ## Download
 
@@ -38,32 +46,45 @@ Unzip and run `UniversalServerSelector.exe`. The exe isn't code-signed yet, so i
 
 ## How it works
 
-Deadlock connects through Valve's **Steam Datagram Relay** network. Every region (Frankfurt, Dubai, Hong Kong, ...) has a set of relay IPs, and Steam publishes the list for each game (`GetSDRConfig`, app id `1422450`).
+Deadlock and Counter-Strike 2 connect through Valve's **Steam Datagram Relay** network. Every region (Frankfurt, Dubai, Hong Kong, ...) has a set of relay IPs, and Steam publishes the list for each game (`GetSDRConfig`, app id `1422450` for Deadlock and `730` for CS2).
 
-The app downloads that list, pings every region, and adds an **outbound Windows Firewall block rule** for each region you switch off. In **Deadlock only** mode each rule is limited to `deadlock.exe`. When Deadlock can't reach a region's relays it can't get a ping there, so matchmaking leaves that region out.
+The app downloads that list, pings every region, and adds an **outbound Windows Firewall block rule** for each region you switch off. With **Only affect this game** on, each rule is limited to the game's exe. When the game can't reach a region's servers it can't get a ping there, so matchmaking leaves that region out.
 
-- It doesn't touch the game files, memory or Steam. It only adds firewall rules.
-- All rules sit in one firewall group, **Universal Server Selector**, and the app only ever adds or removes rules in that group. Rules made by the older Deadlock Server Selector (group **Deadlock Server Selector**) are recognised too, and replaced the next time you click **Apply**.
-- If Steam can't be reached, it uses the last server list it saved in `%LOCALAPPDATA%\UniversalServerSelector`.
+### Overwatch
+
+Overwatch isn't on Steam's relay network, and Blizzard doesn't publish a server list. Its servers run in Blizzard's own data centers and in Google Cloud and AWS regions, so each Overwatch region in the app is built from:
+
+- **Google Cloud's and AWS's official IP lists** for that region (`cloud.json` and `ip-ranges.json`), downloaded live like the Steam lists and saved for offline use, and
+- **Blizzard's own data center ranges** (network AS57976) whose city is identified in public routing data.
+
+Only ranges tied to a known city are used, so Battle.net services like login and matchmaking aren't blocked. Regions include Doha (Qatar), Dammam (Saudi Arabia), Bahrain, Amsterdam, Paris, Finland, Los Angeles, Chicago, US West, São Paulo, Tokyo, Singapore, Seoul, Taipei and Sydney. Some cloud regions don't answer pings, so they show **n/a**.
+
+To check it's working, start a match and press **Ctrl+Shift+N**: the network overlay shows the server code (for example `AMS1` for Amsterdam or `GMEC1` for Doha). Overwatch support is new, so please report a region that still gets through.
+
+- It doesn't touch game files, memory, Steam or Battle.net. It only adds firewall rules.
+- All rules sit in one firewall group, **Universal Server Selector**, named per game (for example `Universal Server Selector - cs2 - fra`). The app only ever adds or removes its own rules, and only for the game you're applying. Rules made by the older Deadlock Server Selector (group **Deadlock Server Selector**) are recognised as Deadlock's and replaced the next time you click **Apply**.
+- If Steam (or Google Cloud / AWS for Overwatch) can't be reached, it uses the last list it saved in `%LOCALAPPDATA%\UniversalServerSelector`.
 
 ## Using it
 
 1. Run `UniversalServerSelector.exe` and accept the administrator prompt (firewall rules need it).
-2. Open **More** and pick a preset (for example **Europe**), or switch regions off yourself.
-3. Click **Apply**.
-4. Restart Deadlock so it measures pings again, then queue.
+2. Pick your game with the tabs at the top of the Servers page.
+3. Open **More** and pick a preset (for example **Europe**), or switch regions off yourself.
+4. Click **Apply**.
+5. Restart the game so it measures pings again, then queue.
 
-Blocked regions show a red **BLOCKED** tag. In **All programs** mode their ping also changes to "no reply". In **Deadlock only** mode the app's own pings still get through, so you keep seeing the ping.
+Blocked regions show a red **BLOCKED** tag. With **Only affect this game** on, the app's own pings still get through, so you keep seeing the ping. In **All programs** mode the ping changes to "no reply".
 
-To go back to normal, open the app and click **Unblock all**.
+To go back to normal, pick the game and click **Unblock all**.
 
 ### Good to know
 
-- In **All programs** mode the rules block those relay IPs for every program, so other Valve games that use the same relays (for example CS2) can't use them either. **Deadlock only** mode (the default) avoids that.
-- If Deadlock is installed somewhere unusual, use **Settings > Browse** to pick `deadlock.exe` (in `Deadlock\game\bin\win64`).
+- The blocks keep working with the app closed and after a restart: they're Windows Firewall rules. Open the app and click **Unblock all** to remove them.
+- Deadlock and CS2 share many Steam relays. Keep **Only affect this game** on (the default) so blocking a region for one game doesn't block it for the other.
+- If a game's exe can't be found, the app won't apply blocks for it in **Only affect this game** mode (they would hit every program). Use **Settings > Browse** to pick the exe, for example `cs2.exe` in `Counter-Strike Global Offensive\game\bin\win64`.
 - Blocking your closest region raises your ping, and queues can take longer with fewer regions.
 - Valve sometimes changes relay IPs. If a region says **IPS CHANGED**, click **Apply** to refresh the rules.
-- You can't switch off every region; the app stops you, because Deadlock would find no server.
+- You can't switch off every region; the app stops you, because the game would find no server.
 
 ## Building
 
@@ -98,9 +119,13 @@ git tag v0.5.0
 git push origin main v0.5.0
 ```
 
-The workflow runs `scripts/package.ps1`, which builds both zips (each with `LICENSE.txt` and a quick-start `README.txt`), runs each exe's hidden `--selftest` (loads the window, theme and logo and reads the firewall rules without showing anything), and only then publishes the release. **Actions > Release > Run workflow** builds and tests without publishing. You can also run the script locally; the zips land in `dist/`.
+The workflow runs `scripts/package.ps1`, which builds both zips (each with `LICENSE.txt` and a quick-start `README.txt`), runs each exe's hidden `--selftest` (loads the window, theme and logo and reads every game's firewall rules without showing anything), and only then publishes the release. **Actions > Release > Run workflow** builds and tests without publishing. You can also run the script locally; the zips land in `dist/`.
 
 The all-in-one build leaves out .NET's translated resource packs and the unused WinForms libraries (see `UniversalServerSelector.csproj`), which keeps the zip around 50 MB instead of 63 MB.
+
+## Adding a game
+
+Steam games that use the relay network are one entry in `src/UniversalServerSelector/Core/GameInfo.cs`: an id, name, exe, Steam folder and Steam app id. The game switcher, Settings card, presets and firewall rules all come from that list.
 
 ## Logo and icon
 
@@ -112,21 +137,24 @@ dotnet run --project tools/IconExport -- .
 
 ## Project layout
 
-- `src/UniversalServerSelector/Core/SdrConfigClient.cs` downloads and caches the relay list.
+- `src/UniversalServerSelector/Core/GameInfo.cs` lists the supported games.
+- `src/UniversalServerSelector/Core/SdrConfigClient.cs` downloads and caches each game's Steam relay list.
+- `src/UniversalServerSelector/Core/OverwatchRegions.cs` builds Overwatch's regions from the Google Cloud / AWS lists and Blizzard's ranges.
 - `src/UniversalServerSelector/Core/RegionCatalog.cs` groups regions by continent.
 - `src/UniversalServerSelector/Core/Pinger.cs` pings each region.
-- `src/UniversalServerSelector/Core/FirewallManager.cs` adds and removes the firewall rules.
+- `src/UniversalServerSelector/Core/FirewallManager.cs` adds and removes the per-game firewall rules.
+- `src/UniversalServerSelector/Core/GameLocator.cs` finds each game's exe and checks whether it's running.
 - `src/UniversalServerSelector/Core/UpdateChecker.cs` checks GitHub for new releases and installs them.
-- `src/UniversalServerSelector/Core/GameLocator.cs` finds `deadlock.exe` and checks whether the game is running.
+- `src/UniversalServerSelector/GameState.cs` holds one game's regions, rules and settings while the app runs.
 - `src/UniversalServerSelector/AppSettings.cs` saves settings to `%LOCALAPPDATA%\UniversalServerSelector\settings.json`.
-- `src/UniversalServerSelector/MainWindow.xaml` is the window (WPF), with the intro, sidebar, pages and presets; `Theme.xaml` holds the dark theme.
+- `src/UniversalServerSelector/MainWindow.xaml` is the window (WPF), with the intro, sidebar, game switcher, pages and presets; `Theme.xaml` holds the dark theme.
 - `src/UniversalServerSelector/PopItem.cs` is one region card's state.
 
 ## Credits
 
 - **Created by** [SwiftCS](https://github.com/SwiftCS)
 - **Built with AI:** made with the help of [Claude](https://claude.com/claude-code) by Anthropic
-- **Server data:** Valve's Steam Datagram Relay network
+- **Server data:** Valve's Steam Datagram Relay network; Google Cloud and AWS published IP ranges; public routing data (RIPEstat) for Blizzard's ranges
 
 ## License
 

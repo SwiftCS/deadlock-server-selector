@@ -31,9 +31,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private readonly Storyboard _intro;
     private readonly AppSettings _settings = AppSettings.Load();
-    private Dictionary<string, FirewallManager.BlockRule> _blocked = new(StringComparer.OrdinalIgnoreCase);
-    private string? _deadlockExe;
-    private string _baseStatus = "";
+    private GameState _game;
     private string _statusText = "";
     private string _summaryText = "";
     private string _emptyText = "Loading servers...";
@@ -63,13 +61,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var version = Assembly.GetExecutingAssembly().GetName().Version;
         VersionText = version is null ? "" : $"v{version.Major}.{version.Minor}.{version.Build}";
 
-        ResolveDeadlockExe();
+        foreach (var info in Core.Games.All)
+        {
+            var state = new GameState(info, _settings.ForGame(info.Id), _settings.Save);
+            state.ScopeChanged += () => { if (state == _game) OnScopeChanged(); };
+            Games.Add(state);
+        }
+        _game = Games.FirstOrDefault(g => g.Info.Id == _settings.SelectedGame) ?? Games[0];
+        _settings.Save(); // stores migrated settings
 
         InitializeComponent();
         DataContext = this;
 
         _currentPage = ServersPage;
         PageList.SelectedIndex = ServersPageIndex;
+        GameList.SelectedItem = _game;
 
         _intro = ((Storyboard)FindResource("IntroStoryboard")).Clone();
         _intro.Completed += (_, _) => IntroLayer.Visibility = Visibility.Collapsed;
@@ -80,10 +86,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             PlayIntro();
             UpdateChecker.CleanUpOldVersion();
             if (CheckForUpdates) _ = CheckForUpdateAsync();
-            await ReloadAsync(); // loads while the intro plays
+            await ShowGameAsync(_game); // loads while the intro plays
             if (Environment.GetCommandLineArgs().Contains("--updated"))
             {
-                _baseStatus = $"Updated to {VersionText}.";
+                _game.BaseStatus = $"Updated to {VersionText}.";
                 RefreshSummary();
             }
         };
@@ -93,10 +99,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>The region cards shown now (the current game's).</summary>
     public ObservableCollection<PopItem> Items { get; } = new();
     public ObservableCollection<RegionFilter> Regions { get; } = new();
+    public ObservableCollection<GameState> Games { get; } = new();
     public ICollectionView View { get; }
     public string VersionText { get; }
+
+    public GameState CurrentGame => _game;
 
     /// <summary>Opacity of sidebar labels; animated to 0 when the sidebar collapses.</summary>
     public double SidebarTextOpacity
@@ -116,85 +126,91 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public string SummaryText { get => _summaryText; private set => Set(ref _summaryText, value); }
     public string EmptyText { get => _emptyText; private set => Set(ref _emptyText, value); }
     public bool IsIdle => !_busy;
-    public bool CanApply => !_busy && Items.Count > 0 && (PendingCount > 0 || ScopeChanged);
-    private int PendingCount => Items.Count(i => i.IsPending);
+    public bool CanApply => !_busy && Items.Count > 0 && (_game.PendingCount > 0 || _game.ScopeNeedsApply);
+    public string ScopeText => _game.ScopeText;
+    public string PageHint => _game.Info.Source == RegionSource.Overwatch
+        ? "Switch off the regions you don't want, click Apply, then restart Overwatch. In a match, Ctrl+Shift+N shows your server code (e.g. AMS1)."
+        : $"Switch off the regions you don't want to play in, click Apply, then restart {_game.Name}.";
 
-    // ---------- Deadlock-only scope ----------
+    /// <summary>Changes not applied yet, across every game.</summary>
+    private int PendingCountAllGames => Games.Sum(g => g.PendingCount);
 
-    public bool OnlyDeadlock
+    // ---------- Games ----------
+
+    private async void GameList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        get => _settings.OnlyDeadlock;
-        set
+        if (GameList.SelectedItem is not GameState game || game == _game) return;
+        if (_busy)
         {
-            if (_settings.OnlyDeadlock == value) return;
-            _settings.OnlyDeadlock = value;
-            _settings.Save();
-            OnScopeChanged();
+            GameList.SelectedItem = _game; // finish the current load or apply first
+            return;
         }
+        _settings.SelectedGame = game.Info.Id;
+        _settings.Save();
+        await ShowGameAsync(game);
     }
 
-    public bool ExeFound => _deadlockExe is not null;
-    public string ExeStateText => ExeFound ? "FOUND" : "NOT FOUND";
-    public string DeadlockExeText => _deadlockExe ?? "Couldn't find deadlock.exe. Click Browse and pick it from your Deadlock folder.";
-
-    /// <summary>The program new rules are limited to, or null for every program.</summary>
-    private string? DesiredProgram => OnlyDeadlock ? _deadlockExe : null;
-
-    public string ScopeText => DesiredProgram is not null ? "Deadlock only" : OnlyDeadlock ? "All programs (Deadlock not found)" : "All programs";
-
-    /// <summary>The program the current rules are limited to (null = every program).</summary>
-    private string? RulesProgram => _blocked.Values.FirstOrDefault()?.Program;
-
-    /// <summary>Rules exist but were made for a different scope, so Apply would change them.</summary>
-    private bool ScopeChanged => _blocked.Count > 0 && !FirewallManager.SameProgram(RulesProgram, DesiredProgram);
-
-    private void ResolveDeadlockExe()
+    /// <summary>Shows a game's cards, loading its server list the first time.</summary>
+    private async Task ShowGameAsync(GameState game)
     {
-        _deadlockExe = GameLocator.IsValidExe(_settings.DeadlockExe) ? _settings.DeadlockExe : GameLocator.FindDeadlockExe();
+        _game = game;
+        OnPropertyChanged(nameof(CurrentGame));
+        OnPropertyChanged(nameof(PageHint));
+        OnPropertyChanged(nameof(ScopeText));
+
+        foreach (var old in Items) old.PropertyChanged -= Item_PropertyChanged;
+        Items.Clear();
+
+        if (!game.Loaded)
+        {
+            await ReloadAsync();
+            return;
+        }
+
+        foreach (var item in game.Items)
+        {
+            item.PropertyChanged += Item_PropertyChanged;
+            Items.Add(item);
+        }
+        BuildRegionFilters();
+        View.Refresh();
+        RefreshSummary();
+        if (!game.Pinged) await RefreshPingsAsync();
     }
 
     private void OnScopeChanged()
     {
-        OnPropertyChanged(nameof(OnlyDeadlock));
-        OnPropertyChanged(nameof(ExeFound));
-        OnPropertyChanged(nameof(ExeStateText));
-        OnPropertyChanged(nameof(DeadlockExeText));
         OnPropertyChanged(nameof(ScopeText));
         RefreshSummary();
     }
 
     private void DetectExe_Click(object sender, RoutedEventArgs e)
     {
-        _settings.DeadlockExe = null;
-        _settings.Save();
-        ResolveDeadlockExe();
-        OnScopeChanged();
-        if (_deadlockExe is null)
-            ShowWarning("Couldn't find Deadlock in your Steam libraries. Use Browse to pick deadlock.exe (it's in Deadlock\\game\\bin\\win64).");
+        if ((sender as FrameworkElement)?.DataContext is not GameState game) return;
+        game.SetExePath(null);
+        if (!game.ExeFound)
+            ShowWarning($"Couldn't find {game.Name} in your Steam libraries. Use Browse to pick {game.Info.ExeName} (it's in {game.Info.ExeFolderHint}).");
     }
 
     private void BrowseExe_Click(object sender, RoutedEventArgs e)
     {
+        if ((sender as FrameworkElement)?.DataContext is not GameState game) return;
         var dialog = new OpenFileDialog
         {
-            Title = "Find deadlock.exe",
-            Filter = "Deadlock (deadlock.exe)|deadlock.exe",
-            FileName = "deadlock.exe",
+            Title = $"Find {game.Info.ExeName}",
+            Filter = $"{game.Name} ({game.Info.ExeName})|{game.Info.ExeName}",
+            FileName = game.Info.ExeName,
         };
-        if (_deadlockExe is not null)
-            dialog.InitialDirectory = System.IO.Path.GetDirectoryName(_deadlockExe);
+        if (game.ExePath is not null)
+            dialog.InitialDirectory = System.IO.Path.GetDirectoryName(game.ExePath);
 
         if (dialog.ShowDialog(this) != true) return;
-        if (!GameLocator.IsValidExe(dialog.FileName))
+        if (!GameLocator.IsValidExe(dialog.FileName, game.Info))
         {
-            ShowWarning("That isn't deadlock.exe. It's in your Deadlock folder under game\\bin\\win64.");
+            ShowWarning($"That isn't {game.Info.ExeName}. It's in your {game.Name} folder under {game.Info.ExeFolderHint}.");
             return;
         }
-
-        _settings.DeadlockExe = dialog.FileName;
-        _settings.Save();
-        ResolveDeadlockExe();
-        OnScopeChanged();
+        game.SetExePath(dialog.FileName);
     }
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e) => PageList.SelectedIndex = SettingsPageIndex;
@@ -282,7 +298,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        var pending = PendingCount;
+        var pending = PendingCountAllGames;
         if (pending > 0 && MessageBox.Show(this,
                 $"You have {pending} change{(pending == 1 ? "" : "s")} that you haven't applied. They'll be lost when the app restarts. Update anyway?",
                 AppName, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
@@ -456,70 +472,83 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     // ---------- Loading ----------
 
+    /// <summary>(Re)loads the current game's server list and firewall rules.</summary>
     private async Task ReloadAsync()
     {
         if (_busy) return;
-        SetBusy(true, "Getting the server list from Steam...");
+        var game = _game;
+        SetBusy(true, $"Getting the {game.ShortName} server list from {game.Info.SourceName}...");
         try
         {
-            var load = await SdrConfigClient.LoadAsync();
-            _blocked = await Task.Run(FirewallManager.GetBlocked);
-            BuildItems(load.Pops);
-            _baseStatus = load.CachedAt is { } at
-                ? $"Couldn't reach Steam, using the server list saved on {at:g}."
-                : $"{Items.Count} regions loaded.";
+            var load = game.Info.Source == RegionSource.SteamRelays
+                ? await SdrConfigClient.LoadAsync(game.Info.SdrAppId)
+                : await OverwatchRegions.LoadAsync();
+            game.Blocked = await Task.Run(() => FirewallManager.GetBlocked(game.Info.Id));
+            BuildItems(game, load.Pops);
+            game.Loaded = true;
+            game.BaseStatus = load.CachedAt is { } at
+                ? $"Couldn't reach {game.Info.SourceName}, using the {game.ShortName} server list saved on {at:g}."
+                : $"{game.Items.Count} {game.ShortName} regions loaded.";
         }
         catch (Exception ex)
         {
-            _baseStatus = "Couldn't load the server list.";
-            ShowError($"Couldn't load the server list from Steam.\n\n{ex.Message}");
+            game.BaseStatus = $"Couldn't load the {game.ShortName} server list.";
+            ShowError($"Couldn't load the {game.Name} server list from {game.Info.SourceName}.\n\n{ex.Message}");
         }
         finally
         {
             SetBusy(false);
         }
 
-        await RefreshPingsAsync();
+        if (game == _game) await RefreshPingsAsync();
     }
 
-    private void BuildItems(IReadOnlyList<Pop> pops)
+    private void BuildItems(GameState game, IReadOnlyList<Pop> pops)
     {
         foreach (var old in Items) old.PropertyChanged -= Item_PropertyChanged;
         Items.Clear();
+        game.Items.Clear();
+        game.Pinged = false;
 
         foreach (var pop in pops)
         {
             var item = new PopItem(pop);
-            var isBlocked = _blocked.TryGetValue(pop.Code, out var rule);
+            var isBlocked = game.Blocked.TryGetValue(pop.Code, out var rule);
             item.Allowed = !isBlocked;
-            item.SetFirewallState(isBlocked, isBlocked && !rule!.Ips.SetEquals(pop.RelayIps));
+            item.SetFirewallState(isBlocked, isBlocked && !FirewallManager.SameAddresses(rule!.Ips, pop.RelayIps));
+            game.Items.Add(item);
+            if (game != _game) continue;
             item.PropertyChanged += Item_PropertyChanged;
             Items.Add(item);
         }
 
+        BuildRegionFilters();
+        View.Refresh();
+        RefreshSummary();
+    }
+
+    private void BuildRegionFilters()
+    {
         var selected = (RegionList.SelectedItem as RegionFilter)?.Name;
         _syncingNav = true;
         Regions.Clear();
         Regions.Add(new RegionFilter("All regions", null));
         foreach (var region in Enum.GetValues<ServerRegion>())
         {
-            if (pops.Any(p => p.ServerRegion == region))
+            if (Items.Any(i => i.Pop.ServerRegion == region))
                 Regions.Add(new RegionFilter(RegionCatalog.DisplayName(region), region));
         }
         if (PageList.SelectedIndex == ServersPageIndex)
             RegionList.SelectedItem = Regions.FirstOrDefault(r => r.Name == selected) ?? Regions[0];
         _syncingNav = false;
-
-        View.Refresh();
-        RefreshSummary();
     }
 
-    private void SyncFirewallState()
+    private void SyncFirewallState(GameState game)
     {
-        foreach (var item in Items)
+        foreach (var item in game.Items)
         {
-            var isBlocked = _blocked.TryGetValue(item.Pop.Code, out var rule);
-            item.SetFirewallState(isBlocked, isBlocked && !rule!.Ips.SetEquals(item.Pop.RelayIps));
+            var isBlocked = game.Blocked.TryGetValue(item.Pop.Code, out var rule);
+            item.SetFirewallState(isBlocked, isBlocked && !FirewallManager.SameAddresses(rule!.Ips, item.Pop.RelayIps));
         }
         RefreshSummary();
     }
@@ -527,18 +556,20 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private async Task RefreshPingsAsync()
     {
         var run = ++_pingRun;
+        var game = _game;
         var items = Items.ToList();
         foreach (var item in items) item.ClearPing();
 
         // Continuations come back on the UI thread, so cards update as replies arrive.
-        // With "Deadlock only" rules, this app's own pings still get through, so pings stay visible.
+        // With "only affect this game" rules, this app's own pings still get through, so pings stay visible.
         await Task.WhenAll(items.Select(async item =>
         {
             var ms = await Pinger.PingAsync(item.Pop);
-            if (run == _pingRun) item.SetPing(ms);
+            item.SetPing(ms);
         }));
 
-        if (run == _pingRun)
+        game.Pinged = true;
+        if (run == _pingRun && game == _game)
             View.Refresh(); // re-sort so the closest servers come first
     }
 
@@ -611,33 +642,42 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         var toBlock = Items.Where(i => !i.Allowed).Select(i => i.Pop).ToList();
         if (toBlock.Count == Items.Count)
         {
-            ShowWarning("You can't switch off every region, or Deadlock won't find any server.");
+            ShowWarning($"You can't switch off every region, or {_game.Name} won't find any server.");
+            return;
+        }
+        if (toBlock.Count > 0 && _game.OnlyThisGame && _game.ExePath is null)
+        {
+            // Without the exe the rules would block these regions for every program, other games included.
+            ShowWarning($"Couldn't find {_game.Info.ExeName}, so the blocks can't be limited to {_game.Name}.\n\n" +
+                        $"Pick it in Settings (Browse), or turn off \"Only affect {_game.Name}\" there to block for every program.");
+            PageList.SelectedIndex = SettingsPageIndex;
             return;
         }
 
-        var scope = DesiredProgram is not null ? " for Deadlock only" : "";
+        var scope = _game.DesiredProgram is not null ? $" for {_game.ShortName} only" : "";
         await WriteRulesAsync(toBlock, toBlock.Count == 0
-            ? "All regions open."
-            : $"Blocked {toBlock.Count} region{(toBlock.Count == 1 ? "" : "s")}{scope}.");
+            ? $"All {_game.ShortName} regions open."
+            : $"Blocked {toBlock.Count} {_game.ShortName} region{(toBlock.Count == 1 ? "" : "s")}{scope}.");
     }
 
     private async void UnblockAll_Click(object sender, RoutedEventArgs e)
     {
         SetAllowed(_ => true);
-        await WriteRulesAsync(new List<Pop>(), "All regions open.");
+        await WriteRulesAsync(new List<Pop>(), $"All {_game.ShortName} regions open.");
     }
 
     private async Task WriteRulesAsync(List<Pop> toBlock, string doneMessage)
     {
         if (_busy) return;
+        var game = _game;
         SetBusy(true, "Updating Windows Firewall...");
-        var program = DesiredProgram;
+        var program = game.DesiredProgram;
         try
         {
-            await Task.Run(() => FirewallManager.SetBlocked(toBlock, program));
-            _baseStatus = doneMessage + (GameLocator.IsRunning()
-                ? " Deadlock is running, restart it to use the new regions."
-                : " Start Deadlock and queue.");
+            await Task.Run(() => FirewallManager.SetBlocked(game.Info, toBlock, program));
+            game.BaseStatus = doneMessage + (GameLocator.IsRunning(game.Info)
+                ? $" {game.Name} is running, restart it to use the new regions."
+                : $" Start {game.Name} and queue.");
         }
         catch (Exception ex)
         {
@@ -646,14 +686,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         try
         {
-            _blocked = await Task.Run(FirewallManager.GetBlocked);
+            game.Blocked = await Task.Run(() => FirewallManager.GetBlocked(game.Info.Id));
         }
         catch (Exception ex)
         {
-            _baseStatus = $"Couldn't read the firewall rules back: {ex.Message}";
+            game.BaseStatus = $"Couldn't read the firewall rules back: {ex.Message}";
         }
 
-        SyncFirewallState();
+        SyncFirewallState(game);
         SetBusy(false);
         await RefreshPingsAsync();
     }
@@ -692,30 +732,33 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
         if (!_busy)
         {
-            var pending = PendingCount;
+            var pending = _game.PendingCount;
             StatusText = pending > 0 ? $"{pending} change{(pending == 1 ? "" : "s")} not applied yet."
-                : ScopeChanged ? (DesiredProgram is not null
-                    ? "Click Apply to switch to Deadlock only."
+                : _game.ScopeNeedsApply ? (_game.DesiredProgram is not null
+                    ? $"Click Apply to switch to {_game.ShortName} only."
                     : "Click Apply to block for all programs.")
-                : _baseStatus;
+                : _game.BaseStatus;
         }
         OnPropertyChanged(nameof(CanApply));
     }
 
-    /// <summary>"All regions open", "Europe only", or "N regions blocked", from what the firewall has now.</summary>
+    /// <summary>"Deadlock: Europe only" style summary of what the firewall has now for the current game.</summary>
     private string DescribeBlocked()
     {
         var blockedCount = Items.Count(i => i.BlockedNow);
-        if (blockedCount == 0) return "All regions open";
-
-        var openRegions = Items.Where(i => !i.BlockedNow).Select(i => i.Pop.ServerRegion).Distinct().ToList();
-        if (openRegions.Count == 1)
+        string text;
+        if (blockedCount == 0)
         {
-            var only = openRegions[0];
-            if (Items.Where(i => i.Pop.ServerRegion == only).All(i => !i.BlockedNow))
-                return $"{RegionCatalog.DisplayName(only)} only";
+            text = "All regions open";
         }
-        return $"{blockedCount} region{(blockedCount == 1 ? "" : "s")} blocked";
+        else
+        {
+            var openRegions = Items.Where(i => !i.BlockedNow).Select(i => i.Pop.ServerRegion).Distinct().ToList();
+            text = openRegions.Count == 1 && Items.Where(i => i.Pop.ServerRegion == openRegions[0]).All(i => !i.BlockedNow)
+                ? $"{RegionCatalog.DisplayName(openRegions[0])} only"
+                : $"{blockedCount} region{(blockedCount == 1 ? "" : "s")} blocked";
+        }
+        return $"{_game.ShortName}: {text}";
     }
 
     // ---------- Window ----------
@@ -745,7 +788,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        var pending = PendingCount;
+        var pending = PendingCountAllGames;
         if (pending == 0) return;
 
         var answer = MessageBox.Show(this,

@@ -1,18 +1,21 @@
 Universal Server Selector v{VERSION}
 ===================================
 
-Pick which server regions Deadlock can put you in (for example Europe only).
+A server selector for games that don't have a region select.
+Choose which server regions the game can put you in (for example Europe only).
+Supported games: Deadlock, Counter-Strike 2, Overwatch (new).
 Free and open source: https://github.com/SwiftCS/universal-server-selector
 
 HOW TO USE
 1. Run UniversalServerSelector.exe and click Yes on the administrator prompt
    (it needs admin rights to add Windows Firewall rules).
-2. Click More and pick a region (for example Europe), or switch regions off yourself.
-3. Click Apply.
-4. Restart Deadlock, then queue.
+2. Pick your game with the tabs at the top of the Servers page.
+3. Click More and pick a region (for example Europe), or switch regions off yourself.
+4. Click Apply.
+5. Restart the game, then queue.
 
 TO UNDO
-Open the app and click "Unblock all". It only ever removes its own rules.
+Pick the game and click "Unblock all". It only ever removes its own rules.
 
 WINDOWS SMARTSCREEN
 The exe isn't code-signed yet, so Windows may say "Windows protected your PC".
@@ -24,9 +27,10 @@ WHICH ZIP DID I GET?
                     https://dotnet.microsoft.com/download/dotnet/8.0
 
 GOOD TO KNOW
-- By default the blocks only affect deadlock.exe, so other games keep every region.
-  Change this in Settings.
+- By default each game's blocks only affect that game's exe, so your other games
+  and apps keep every region. Change this per game in Settings.
 - Blocking your closest region raises your ping, and queues can take longer.
 
-Not affiliated with or endorsed by Valve. Deadlock and Steam are trademarks of
-Valve Corporation. MIT License, see LICENSE.txt.
+Not affiliated with or endorsed by Valve or Blizzard. Deadlock, Counter-Strike and
+Steam are trademarks of Valve Corporation. Overwatch is a trademark of Blizzard
+Entertainment. MIT License, see LICENSE.txt.

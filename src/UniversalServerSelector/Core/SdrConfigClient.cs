@@ -7,42 +7,42 @@ using System.Text.RegularExpressions;
 
 namespace UniversalServerSelector.Core;
 
-/// <summary>Downloads (and caches) Deadlock's Steam relay list.</summary>
+/// <summary>Downloads (and caches) a Steam game's relay list (its server regions).</summary>
 public static partial class SdrConfigClient
 {
-    public const int DeadlockAppId = 1422450;
-
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
-    public static string CachePath { get; } = Path.Combine(
+    private static readonly string CacheFolder = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "UniversalServerSelector",
-        "sdr-config.json");
+        "UniversalServerSelector");
+
+    public static string CachePath(int appId) => Path.Combine(CacheFolder, $"sdr-config-{appId}.json");
 
     public sealed record LoadResult(IReadOnlyList<Pop> Pops, DateTime? CachedAt);
 
     /// <summary>
-    /// Gets the live relay list from Steam. If Steam can't be reached, falls back
+    /// Gets the live relay list for a Steam app from Steam. If Steam can't be reached, falls back
     /// to the last saved copy (CachedAt is then set).
     /// </summary>
-    public static async Task<LoadResult> LoadAsync(CancellationToken ct = default)
+    public static async Task<LoadResult> LoadAsync(int appId, CancellationToken ct = default)
     {
+        var cache = CachePath(appId);
         try
         {
-            var url = $"https://api.steampowered.com/ISteamApps/GetSDRConfig/v1/?appid={DeadlockAppId}";
+            var url = $"https://api.steampowered.com/ISteamApps/GetSDRConfig/v1/?appid={appId}";
             var json = await Http.GetStringAsync(url, ct);
             var pops = Parse(json);
             if (pops.Count == 0)
                 throw new InvalidDataException("Steam returned an empty server list.");
 
-            Directory.CreateDirectory(Path.GetDirectoryName(CachePath)!);
-            await File.WriteAllTextAsync(CachePath, json, ct);
+            Directory.CreateDirectory(CacheFolder);
+            await File.WriteAllTextAsync(cache, json, ct);
             return new LoadResult(pops, null);
         }
-        catch (Exception) when (File.Exists(CachePath))
+        catch (Exception) when (File.Exists(cache))
         {
-            var pops = Parse(await File.ReadAllTextAsync(CachePath, ct));
-            return new LoadResult(pops, File.GetLastWriteTime(CachePath));
+            var pops = Parse(await File.ReadAllTextAsync(cache, ct));
+            return new LoadResult(pops, File.GetLastWriteTime(cache));
         }
     }
 

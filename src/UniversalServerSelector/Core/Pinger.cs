@@ -4,24 +4,25 @@ namespace UniversalServerSelector.Core;
 
 public static class Pinger
 {
-    /// <summary>Best round trip in ms to the region's relays, or null if none answered.</summary>
+    /// <summary>Best round trip in ms to the region's ping hosts, or null if none answered.</summary>
     public static async Task<long?> PingAsync(Pop pop, int timeoutMs = 1000)
     {
-        long? best = null;
-        foreach (var ip in pop.RelayIps.Take(2))
+        var hosts = pop.PingHosts.Take(3).ToList();
+        if (hosts.Count == 0) return null;
+
+        var replies = await Task.WhenAll(hosts.Select(async host =>
         {
             try
             {
                 using var ping = new Ping();
-                var reply = await ping.SendPingAsync(ip, timeoutMs);
-                if (reply.Status == IPStatus.Success && (best is null || reply.RoundtripTime < best))
-                    best = reply.RoundtripTime;
+                var reply = await ping.SendPingAsync(host, timeoutMs);
+                return reply.Status == IPStatus.Success ? reply.RoundtripTime : (long?)null;
             }
             catch (PingException)
             {
-                // Treated as no answer.
+                return null; // treated as no answer
             }
-        }
-        return best;
+        }));
+        return replies.Where(r => r is not null).Min();
     }
 }

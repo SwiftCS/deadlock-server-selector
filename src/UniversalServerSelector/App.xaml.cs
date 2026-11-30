@@ -46,10 +46,10 @@ public partial class App : Application
                 root.Measure(new Size(window.Width, window.Height));
                 root.Arrange(new Rect(0, 0, window.Width, window.Height));
             }
-            var rules = FirewallManager.GetBlocked();
-            var exe = GameLocator.FindDeadlockExe();
+            var games = string.Join(" ", Core.Games.All.Select(g =>
+                $"{g.Id}:rules={FirewallManager.GetBlocked(g.Id).Count},exe={(GameLocator.FindExe(g) is null ? "not found" : "found")}"));
             System.IO.File.WriteAllText(reportPath,
-                $"ok {UpdateChecker.CurrentVersion} flavor={UpdateChecker.Flavor} rules={rules.Count} deadlock={(exe is null ? "not found" : "found")}");
+                $"ok {UpdateChecker.CurrentVersion} flavor={UpdateChecker.Flavor} {games}");
             return 0;
         }
         catch (Exception ex)

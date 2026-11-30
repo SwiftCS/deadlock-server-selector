@@ -1,7 +1,18 @@
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace UniversalServerSelector;
+
+/// <summary>Settings for one game.</summary>
+public sealed class GameSettings
+{
+    /// <summary>Limit the firewall rules to the game's exe so other games and apps aren't affected.</summary>
+    public bool OnlyThisGame { get; set; } = true;
+
+    /// <summary>An exe the user picked by hand; null means find it automatically.</summary>
+    public string? ExePath { get; set; }
+}
 
 /// <summary>Small settings file in %LOCALAPPDATA%\UniversalServerSelector.</summary>
 public sealed class AppSettings
@@ -17,14 +28,42 @@ public sealed class AppSettings
         "DeadlockServerSelector",
         "settings.json");
 
-    /// <summary>Limit the firewall rules to deadlock.exe so other games aren't affected.</summary>
-    public bool OnlyDeadlock { get; set; } = true;
-
     /// <summary>Check GitHub for a newer version when the app starts.</summary>
     public bool CheckForUpdates { get; set; } = true;
 
-    /// <summary>A deadlock.exe the user picked by hand; null means find it automatically.</summary>
+    /// <summary>The game shown when the app opens.</summary>
+    public string SelectedGame { get; set; } = "deadlock";
+
+    /// <summary>Per-game settings, by game id.</summary>
+    public Dictionary<string, GameSettings> Games { get; set; } = new();
+
+    // Deadlock-only settings from v0.4.x / v0.5.0; read once and moved into Games["deadlock"].
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? OnlyDeadlock { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DeadlockExe { get; set; }
+
+    /// <summary>The settings for a game, created (and migrated for Deadlock) on first use.</summary>
+    public GameSettings ForGame(string gameId)
+    {
+        if (!Games.TryGetValue(gameId, out var game))
+        {
+            game = new GameSettings();
+            if (gameId == "deadlock")
+            {
+                if (OnlyDeadlock is { } only) game.OnlyThisGame = only;
+                game.ExePath = DeadlockExe;
+            }
+            Games[gameId] = game;
+        }
+        if (gameId == "deadlock")
+        {
+            OnlyDeadlock = null;
+            DeadlockExe = null;
+        }
+        return game;
+    }
 
     public static AppSettings Load()
     {
