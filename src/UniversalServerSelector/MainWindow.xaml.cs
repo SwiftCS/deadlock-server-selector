@@ -10,14 +10,14 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using DeadlockServerSelector.Core;
+using UniversalServerSelector.Core;
 using Microsoft.Win32;
 
-namespace DeadlockServerSelector;
+namespace UniversalServerSelector;
 
 public partial class MainWindow : Window, INotifyPropertyChanged
 {
-    private const string AppName = "Deadlock Server Selector";
+    private const string AppName = "Universal Server Selector";
     private const double SidebarWide = 216;
     private const double SidebarRail = 62;
     private const int ServersPageIndex = 0;

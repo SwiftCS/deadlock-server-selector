@@ -5,7 +5,7 @@ using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace DeadlockServerSelector.Core;
+namespace UniversalServerSelector.Core;
 
 /// <summary>Downloads (and caches) Deadlock's Steam relay list.</summary>
 public static partial class SdrConfigClient
@@ -16,7 +16,7 @@ public static partial class SdrConfigClient
 
     public static string CachePath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "DeadlockServerSelector",
+        "UniversalServerSelector",
         "sdr-config.json");
 
     public sealed record LoadResult(IReadOnlyList<Pop> Pops, DateTime? CachedAt);

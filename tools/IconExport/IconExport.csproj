@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Renders the vector logo (src/DeadlockServerSelector/Logo.xaml) into the app icon and README images.
+    Renders the vector logo (src/UniversalServerSelector/Logo.xaml) into the app icon and README images.
     Run from the repo root (see README, "Logo and icon").
   -->
   <PropertyGroup>
@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Page Include="..\..\src\DeadlockServerSelector\Logo.xaml" Link="Logo.xaml" />
+    <Page Include="..\..\src\UniversalServerSelector\Logo.xaml" Link="Logo.xaml" />
   </ItemGroup>
 
 </Project>

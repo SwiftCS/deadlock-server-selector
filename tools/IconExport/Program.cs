@@ -9,7 +9,7 @@ using Path = System.IO.Path;
 namespace IconExport;
 
 /// <summary>
-/// Writes src/DeadlockServerSelector/app.ico, assets/logo.png and assets/banner.png from Logo.xaml.
+/// Writes src/UniversalServerSelector/app.ico, assets/logo.png and assets/banner.png from Logo.xaml.
 /// Usage: dotnet run --project tools/IconExport -- &lt;repo root&gt;
 /// </summary>
 public static class Program
@@ -29,7 +29,7 @@ public static class Program
 
         // App icon: one PNG frame per size.
         var frames = IconSizes.Select(size => (size, png: Png(RenderLogo(image, size)))).ToList();
-        WriteIco(Path.Combine(root, "src", "DeadlockServerSelector", "app.ico"), frames);
+        WriteIco(Path.Combine(root, "src", "UniversalServerSelector", "app.ico"), frames);
 
         File.WriteAllBytes(Path.Combine(assets, "logo.png"), Png(RenderLogo(image, 512)));
         File.WriteAllBytes(Path.Combine(assets, "banner.png"), Png(Render(Banner(image), 1280, 400)));
@@ -64,6 +64,14 @@ public static class Program
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(56, 0, 0, 0) };
         text.Children.Add(new TextBlock
         {
+            Text = "U N I V E R S A L",
+            FontFamily = new FontFamily("Bahnschrift SemiBold SemiCondensed, Segoe UI"),
+            FontSize = 30,
+            Margin = new Thickness(6, 0, 0, -6),
+            Foreground = new SolidColorBrush(Color.FromRgb(0xE3, 0xB0, 0x4B)),
+        });
+        text.Children.Add(new TextBlock
+        {
             Text = "SERVER SELECTOR",
             FontFamily = new FontFamily("Bahnschrift SemiBold SemiCondensed, Segoe UI"),
             FontSize = 92,
@@ -81,7 +89,7 @@ public static class Program
         });
         text.Children.Add(new TextBlock
         {
-            Text = "F O R   D E A D L O C K   ·   P I C K   Y O U R   R E G I O N",
+            Text = "P I C K   Y O U R   S E R V E R   R E G I O N",
             FontFamily = new FontFamily("Segoe UI Semibold"),
             FontSize = 20,
             Margin = new Thickness(4, 0, 0, 0),

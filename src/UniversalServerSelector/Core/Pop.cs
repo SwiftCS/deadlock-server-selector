@@ -1,4 +1,4 @@
-namespace DeadlockServerSelector.Core;
+namespace UniversalServerSelector.Core;
 
 /// <summary>
 /// A Steam Datagram Relay point of presence (a Valve data center region),

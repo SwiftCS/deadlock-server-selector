@@ -1,6 +1,6 @@
 using System.Net.NetworkInformation;
 
-namespace DeadlockServerSelector.Core;
+namespace UniversalServerSelector.Core;
 
 public static class Pinger
 {

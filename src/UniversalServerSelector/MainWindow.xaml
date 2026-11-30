@@ -1,9 +1,9 @@
-<Window x:Class="DeadlockServerSelector.MainWindow"
+<Window x:Class="UniversalServerSelector.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:DeadlockServerSelector"
+        xmlns:local="clr-namespace:UniversalServerSelector"
         x:Name="Root"
-        Title="Deadlock Server Selector"
+        Title="Universal Server Selector"
         Width="790" Height="660"
         WindowStyle="None" ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         Background="#0B0C0E"
@@ -162,7 +162,7 @@
                 <DoubleAnimation Storyboard.TargetName="IntroTitle" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="14" To="0" BeginTime="0:0:0.9" Duration="0:0:0.55">
                     <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut" /></DoubleAnimation.EasingFunction>
                 </DoubleAnimation>
-                <DoubleAnimation Storyboard.TargetName="IntroLine" Storyboard.TargetProperty="Width" From="0" To="200" BeginTime="0:0:1.2" Duration="0:0:0.6">
+                <DoubleAnimation Storyboard.TargetName="IntroLine" Storyboard.TargetProperty="Width" From="0" To="260" BeginTime="0:0:1.2" Duration="0:0:0.6">
                     <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseInOut" /></DoubleAnimation.EasingFunction>
                 </DoubleAnimation>
                 <DoubleAnimation Storyboard.TargetName="IntroSub" Storyboard.TargetProperty="Opacity" From="0" To="1" BeginTime="0:0:1.45" Duration="0:0:0.4" />
@@ -202,7 +202,7 @@
                 <Grid>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
                         <Image Source="{StaticResource LogoImage}" Width="18" Height="18" />
-                        <TextBlock Text="Deadlock Server Selector" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
+                        <TextBlock Text="Universal Server Selector" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
                                    VerticalAlignment="Center" Margin="9,0,0,0" />
                         <TextBlock Text="{Binding VersionText}" Foreground="{StaticResource Faint}" VerticalAlignment="Center" Margin="7,0,0,0" />
                     </StackPanel>
@@ -607,10 +607,10 @@
                                     </Ellipse>
                                     <Image Source="{StaticResource LogoImage}" Width="72" Height="72" />
                                 </Grid>
-                                <TextBlock Text="SERVER SELECTOR" FontSize="20" FontFamily="Bahnschrift SemiBold SemiCondensed, Segoe UI"
+                                <TextBlock Text="UNIVERSAL SERVER SELECTOR" FontSize="20" FontFamily="Bahnschrift SemiBold SemiCondensed, Segoe UI"
                                            Foreground="#F2DCA6" HorizontalAlignment="Center" Margin="0,4,0,0" />
                                 <TextBlock FontSize="11.5" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,2,0,16">
-                                    <Run Text="for Deadlock" /><Run Text="  ·  " /><Run Text="{Binding VersionText, Mode=OneWay}" />
+                                    <Run Text="Supports Deadlock" /><Run Text="  ·  " /><Run Text="{Binding VersionText, Mode=OneWay}" />
                                 </TextBlock>
 
                                 <Border Style="{StaticResource CreditRow}">
@@ -711,7 +711,7 @@
                                     </Canvas>
                                 </Grid>
                             </Grid>
-                            <TextBlock x:Name="IntroTitle" Text="SERVER SELECTOR" FontSize="30"
+                            <TextBlock x:Name="IntroTitle" Text="UNIVERSAL SERVER SELECTOR" FontSize="30"
                                        FontFamily="Bahnschrift SemiBold SemiCondensed, Segoe UI" Foreground="#F2DCA6"
                                        TextOptions.TextFormattingMode="Ideal"
                                        HorizontalAlignment="Center" Margin="0,6,0,0" Opacity="0">
@@ -726,7 +726,7 @@
                                     </LinearGradientBrush>
                                 </Border.Background>
                             </Border>
-                            <TextBlock x:Name="IntroSub" Text="F O R   D E A D L O C K" FontSize="11" FontWeight="SemiBold"
+                            <TextBlock x:Name="IntroSub" Text="P I C K   Y O U R   R E G I O N" FontSize="11" FontWeight="SemiBold"
                                        Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Opacity="0" />
                         </StackPanel>
                     </Grid>

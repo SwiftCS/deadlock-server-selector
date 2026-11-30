@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using DeadlockServerSelector.Core;
+using UniversalServerSelector.Core;
 
-namespace DeadlockServerSelector;
+namespace UniversalServerSelector;
 
 /// <summary>One region card: what the firewall has now, and what the user wants.</summary>
 public sealed class PopItem : INotifyPropertyChanged

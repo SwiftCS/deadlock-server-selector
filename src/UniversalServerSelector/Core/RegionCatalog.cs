@@ -1,4 +1,4 @@
-namespace DeadlockServerSelector.Core;
+namespace UniversalServerSelector.Core;
 
 public enum ServerRegion
 {

@@ -37,7 +37,7 @@ jobs:
         run: |
           foreach ($dir in Get-ChildItem dist -Directory) {
             $report = Join-Path $env:RUNNER_TEMP "$($dir.Name).txt"
-            $exe = Join-Path $dir.FullName 'DeadlockServerSelector.exe'
+            $exe = Join-Path $dir.FullName 'UniversalServerSelector.exe'
             $p = Start-Process $exe -ArgumentList '--selftest', "`"$report`"" -PassThru -Wait
             "$($dir.Name): exit $($p.ExitCode)"
             if (Test-Path $report) { Get-Content $report }
@@ -61,7 +61,7 @@ jobs:
           $notes = "release-notes/$tag.md"
           $zips = Get-ChildItem dist -Filter *.zip | ForEach-Object { $_.FullName }
           if (Test-Path $notes) {
-            gh release create $tag @zips --title "Deadlock Server Selector $tag" --notes-file $notes
+            gh release create $tag @zips --title "Universal Server Selector $tag" --notes-file $notes
           } else {
-            gh release create $tag @zips --title "Deadlock Server Selector $tag" --generate-notes
+            gh release create $tag @zips --title "Universal Server Selector $tag" --generate-notes
           }

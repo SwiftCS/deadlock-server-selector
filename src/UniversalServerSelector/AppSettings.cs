@@ -1,12 +1,18 @@
 using System.IO;
 using System.Text.Json;
 
-namespace DeadlockServerSelector;
+namespace UniversalServerSelector;
 
-/// <summary>Small settings file in %LOCALAPPDATA%\DeadlockServerSelector.</summary>
+/// <summary>Small settings file in %LOCALAPPDATA%\UniversalServerSelector.</summary>
 public sealed class AppSettings
 {
     private static readonly string FilePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "UniversalServerSelector",
+        "settings.json");
+
+    // Where v0.4.x (Deadlock Server Selector) kept its settings.
+    private static readonly string LegacyFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "DeadlockServerSelector",
         "settings.json");
@@ -24,8 +30,13 @@ public sealed class AppSettings
     {
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
+            var path = File.Exists(FilePath) ? FilePath : File.Exists(LegacyFilePath) ? LegacyFilePath : null;
+            if (path is not null)
+            {
+                var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new AppSettings();
+                if (path == LegacyFilePath) settings.Save(); // carry old settings over to the new folder
+                return settings;
+            }
         }
         catch (Exception)
         {

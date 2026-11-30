@@ -7,7 +7,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace DeadlockServerSelector.Core;
+namespace UniversalServerSelector.Core;
 
 /// <summary>
 /// Checks GitHub for a newer release and installs it in place:
@@ -15,9 +15,9 @@ namespace DeadlockServerSelector.Core;
 /// </summary>
 public static class UpdateChecker
 {
-    public const string Repo = "SwiftCS/deadlock-server-selector";
+    public const string Repo = "SwiftCS/universal-server-selector";
     public const string ReleasesPage = "https://github.com/" + Repo + "/releases/latest";
-    private const string ExeName = "DeadlockServerSelector.exe";
+    private const string ExeName = "UniversalServerSelector.exe";
 
     private static readonly HttpClient Http = CreateClient();
 
@@ -86,7 +86,7 @@ public static class UpdateChecker
             || !uri.AbsolutePath.StartsWith($"/{Repo}/releases/download/", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("The release doesn't have a download for this version of the app.");
 
-        var folder = Path.Combine(Path.GetTempPath(), "DeadlockServerSelector-update", info.Tag);
+        var folder = Path.Combine(Path.GetTempPath(), "UniversalServerSelector-update", info.Tag);
         if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
         Directory.CreateDirectory(folder);
         var zipPath = Path.Combine(folder, "update.zip");
@@ -170,7 +170,7 @@ public static class UpdateChecker
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("DeadlockServerSelector", CurrentVersion.ToString()));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("UniversalServerSelector", CurrentVersion.ToString()));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         return client;
     }

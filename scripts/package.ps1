@@ -4,8 +4,8 @@
 
 .DESCRIPTION
     Makes two zips:
-      DeadlockServerSelector-v<version>-win-x64.zip       single exe with .NET included (runs anywhere)
-      DeadlockServerSelector-v<version>-win-x64-lite.zip  small exe, needs the .NET 8 Desktop Runtime
+      UniversalServerSelector-v<version>-win-x64.zip       single exe with .NET included (runs anywhere)
+      UniversalServerSelector-v<version>-win-x64-lite.zip  small exe, needs the .NET 8 Desktop Runtime
     Each zip also has LICENSE and a quick-start README.txt.
 
 .EXAMPLE
@@ -18,7 +18,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
-$project = Join-Path $root 'src/DeadlockServerSelector/DeadlockServerSelector.csproj'
+$project = Join-Path $root 'src/UniversalServerSelector/UniversalServerSelector.csproj'
 $dist = Join-Path $root 'dist'
 
 if (-not $Version) {
@@ -31,8 +31,8 @@ New-Item -ItemType Directory $dist | Out-Null
 
 $common = @('-c', 'Release', '-r', 'win-x64', '-p:PublishSingleFile=true', '-p:DebugType=none', "-p:Version=$Version")
 $builds = @(
-    @{ Name = "DeadlockServerSelector-v$Version-win-x64";      Args = @('--self-contained', 'true', '-p:EnableCompressionInSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:ReleaseFlavor=full') },
-    @{ Name = "DeadlockServerSelector-v$Version-win-x64-lite"; Args = @('--self-contained', 'false', '-p:ReleaseFlavor=lite') }
+    @{ Name = "UniversalServerSelector-v$Version-win-x64";      Args = @('--self-contained', 'true', '-p:EnableCompressionInSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:ReleaseFlavor=full') },
+    @{ Name = "UniversalServerSelector-v$Version-win-x64-lite"; Args = @('--self-contained', 'false', '-p:ReleaseFlavor=lite') }
 )
 
 foreach ($build in $builds) {

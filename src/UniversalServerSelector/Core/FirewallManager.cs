@@ -2,7 +2,7 @@ using System.IO;
 using System.Runtime.Versioning;
 using System.Security.Principal;
 
-namespace DeadlockServerSelector.Core;
+namespace UniversalServerSelector.Core;
 
 /// <summary>
 /// Blocks regions by adding outbound Windows Firewall rules for their relay IPs.
@@ -14,8 +14,23 @@ namespace DeadlockServerSelector.Core;
 [SupportedOSPlatform("windows")]
 public static class FirewallManager
 {
-    public const string Group = "Deadlock Server Selector";
-    private const string NamePrefix = "Deadlock Server Selector - ";
+    public const string Group = "Universal Server Selector";
+    private const string NamePrefix = "Universal Server Selector - ";
+
+    // Rules made before the rename (v0.4.x). They are still read and removed, and Apply replaces them.
+    private const string LegacyGroup = "Deadlock Server Selector";
+    private const string LegacyNamePrefix = "Deadlock Server Selector - ";
+
+    private static bool IsOurGroup(string? grouping) => grouping == Group || grouping == LegacyGroup;
+
+    /// <summary>The region code from one of our rule names, or null if the rule isn't ours.</summary>
+    private static string? RegionCode(string? grouping, string? name)
+    {
+        if (name is null) return null;
+        if (grouping == Group && name.StartsWith(NamePrefix, StringComparison.Ordinal)) return name[NamePrefix.Length..];
+        if (grouping == LegacyGroup && name.StartsWith(LegacyNamePrefix, StringComparison.Ordinal)) return name[LegacyNamePrefix.Length..];
+        return null;
+    }
 
     // NET_FW_* constants from the Windows Firewall API.
     private const int DirectionOut = 2;
@@ -44,12 +59,12 @@ public static class FirewallManager
         {
             string? grouping = rule.Grouping;
             string? name = rule.Name;
-            if (grouping != Group || name is null || !name.StartsWith(NamePrefix, StringComparison.Ordinal))
+            if (RegionCode(grouping, name) is not { } code)
                 continue;
 
             string? addresses = rule.RemoteAddresses;
             string? program = rule.ApplicationName;
-            result[name[NamePrefix.Length..]] = new BlockRule(ParseAddresses(addresses), string.IsNullOrWhiteSpace(program) ? null : program);
+            result[code] = new BlockRule(ParseAddresses(addresses), string.IsNullOrWhiteSpace(program) ? null : program);
         }
         return result;
     }
@@ -67,7 +82,7 @@ public static class FirewallManager
         {
             dynamic rule = CreateCom("HNetCfg.FWRule");
             rule.Name = NamePrefix + pop.Code;
-            rule.Description = $"Blocks Steam relays in {pop.Description} so Deadlock matchmaking skips this region. Remove it with Deadlock Server Selector (Unblock all).";
+            rule.Description = $"Blocks Steam relays in {pop.Description} so Deadlock matchmaking skips this region. Remove it with Universal Server Selector (Unblock all).";
             rule.Grouping = Group;
             if (program is not null)
                 rule.ApplicationName = program;
@@ -100,7 +115,7 @@ public static class FirewallManager
         foreach (dynamic rule in policy.Rules)
         {
             string? grouping = rule.Grouping;
-            if (grouping == Group)
+            if (IsOurGroup(grouping))
                 names.Add((string)rule.Name);
         }
 

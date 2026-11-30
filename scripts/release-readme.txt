@@ -1,11 +1,11 @@
-Deadlock Server Selector v{VERSION}
+Universal Server Selector v{VERSION}
 ===================================
 
 Pick which server regions Deadlock can put you in (for example Europe only).
-Free and open source: https://github.com/SwiftCS/deadlock-server-selector
+Free and open source: https://github.com/SwiftCS/universal-server-selector
 
 HOW TO USE
-1. Run DeadlockServerSelector.exe and click Yes on the administrator prompt
+1. Run UniversalServerSelector.exe and click Yes on the administrator prompt
    (it needs admin rights to add Windows Firewall rules).
 2. Click More and pick a region (for example Europe), or switch regions off yourself.
 3. Click Apply.

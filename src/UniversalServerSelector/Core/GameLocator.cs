@@ -4,7 +4,7 @@ using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace DeadlockServerSelector.Core;
+namespace UniversalServerSelector.Core;
 
 /// <summary>Finds deadlock.exe in the user's Steam libraries and checks whether the game is running.</summary>
 [SupportedOSPlatform("windows")]

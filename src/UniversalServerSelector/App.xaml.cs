@@ -1,7 +1,7 @@
 using System.Windows;
-using DeadlockServerSelector.Core;
+using UniversalServerSelector.Core;
 
-namespace DeadlockServerSelector;
+namespace UniversalServerSelector;
 
 public partial class App : Application
 {
@@ -19,8 +19,8 @@ public partial class App : Application
         if (!FirewallManager.IsAdministrator())
         {
             MessageBox.Show(
-                "Deadlock Server Selector needs to run as administrator to change Windows Firewall rules.\n\nRight-click it and choose \"Run as administrator\".",
-                "Deadlock Server Selector",
+                "Universal Server Selector needs to run as administrator to change Windows Firewall rules.\n\nRight-click it and choose \"Run as administrator\".",
+                "Universal Server Selector",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
             Shutdown();
