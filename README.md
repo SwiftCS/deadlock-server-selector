@@ -8,11 +8,11 @@ Some games pick your server region for you, with no setting to change it. Univer
 
 ## Supported games
 
-| Game | Status | How regions are found |
-|---|---|---|
-| **Deadlock** | Supported | Steam's live relay list |
-| **Counter-Strike 2** | Supported | Steam's live relay list |
-| **Overwatch** | New, testing | Google Cloud and AWS official IP lists, plus Blizzard's own ranges |
+| Game | Status |
+|---|---|
+| **Deadlock** | Supported |
+| **Counter-Strike 2** | Supported |
+| **Overwatch** | New, testing |
 
 > Formerly **Deadlock Server Selector**. Old links to this repository redirect here.
 
