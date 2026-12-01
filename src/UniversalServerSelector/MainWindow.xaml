@@ -417,14 +417,23 @@
                                     <ListBox.ItemTemplate>
                                         <DataTemplate DataType="{x:Type local:GameState}">
                                             <StackPanel Orientation="Horizontal" ToolTip="{Binding Name}">
-                                                <Border x:Name="Badge" Width="24" Height="20" CornerRadius="5" Background="{StaticResource CardHover}">
-                                                    <TextBlock x:Name="BadgeText" Text="{Binding Badge}" FontSize="9.5" FontWeight="Bold"
-                                                               Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
+                                                <Grid Width="24" Height="20">
+                                                    <Image x:Name="GameIcon" Source="{Binding Icon}" Width="20" Height="20" Opacity="0.75"
+                                                           RenderOptions.BitmapScalingMode="HighQuality" />
+                                                    <Border x:Name="Badge" CornerRadius="5" Background="{StaticResource CardHover}" Visibility="Collapsed">
+                                                        <TextBlock x:Name="BadgeText" Text="{Binding Badge}" FontSize="9.5" FontWeight="Bold"
+                                                                   Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                </Grid>
                                                 <TextBlock Text="{Binding Name}" Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold" />
                                             </StackPanel>
                                             <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                                                    <Setter TargetName="GameIcon" Property="Visibility" Value="Collapsed" />
+                                                    <Setter TargetName="Badge" Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+                                                    <Setter TargetName="GameIcon" Property="Opacity" Value="1" />
                                                     <Setter TargetName="Badge" Property="Background" Value="#33E3B04B" />
                                                     <Setter TargetName="BadgeText" Property="Foreground" Value="{StaticResource Accent}" />
                                                 </DataTrigger>
@@ -540,10 +549,23 @@
                                         <Border Style="{StaticResource CreditRow}" Padding="16,12" Margin="0,0,0,8">
                                             <StackPanel>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Border Width="24" Height="20" CornerRadius="5" Background="#33E3B04B">
-                                                        <TextBlock Text="{Binding Badge}" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Accent}"
-                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                    </Border>
+                                                    <Grid Width="24" Height="22">
+                                                        <Image Source="{Binding Icon}" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                        <Border Height="20" CornerRadius="5" Background="#33E3B04B">
+                                                            <Border.Style>
+                                                                <Style TargetType="Border">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </Border.Style>
+                                                            <TextBlock Text="{Binding Badge}" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource Accent}"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                    </Grid>
                                                     <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Margin="9,0,0,0" VerticalAlignment="Center" />
                                                     <TextBlock Text="{Binding ExeStateText}" FontSize="9.5" FontWeight="Bold" Margin="9,1,0,0" VerticalAlignment="Center">
                                                         <TextBlock.Style>

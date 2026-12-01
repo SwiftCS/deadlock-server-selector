@@ -3,7 +3,7 @@ Universal Server Selector v{VERSION}
 
 A server selector for games that don't have a region select.
 Choose which server regions the game can put you in (for example Europe only).
-Supported games: Deadlock, Counter-Strike 2, Overwatch (new).
+Supported games: Deadlock, Counter-Strike 2, Overwatch.
 Free and open source: https://github.com/SwiftCS/universal-server-selector
 
 HOW TO USE

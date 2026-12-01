@@ -12,7 +12,7 @@ Some games pick your server region for you, with no setting to change it. Univer
 |---|---|
 | **Deadlock** | Supported |
 | **Counter-Strike 2** | Supported |
-| **Overwatch** | New, testing |
+| **Overwatch** | Supported |
 
 > Formerly **Deadlock Server Selector**. Old links to this repository redirect here.
 
@@ -59,7 +59,7 @@ Overwatch isn't on Steam's relay network, and Blizzard doesn't publish a server 
 
 Only ranges tied to a known city are used, so Battle.net services like login and matchmaking aren't blocked. Regions include Doha (Qatar), Dammam (Saudi Arabia), Bahrain, Amsterdam, Paris, Finland, Los Angeles, Chicago, US West, São Paulo, Tokyo, Singapore, Seoul, Taipei and Sydney. Some cloud regions don't answer pings, so they show **n/a**.
 
-To check it's working, start a match and press **Ctrl+Shift+N**: the network overlay shows the server code (for example `AMS1` for Amsterdam or `GMEC1` for Doha). Overwatch support is new, so please report a region that still gets through.
+To check it's working, start a match and press **Ctrl+Shift+N**: the network overlay shows the server code (for example `AMS1` for Amsterdam or `GMEC1` for Doha).
 
 - It doesn't touch game files, memory, Steam or Battle.net. It only adds firewall rules.
 - All rules sit in one firewall group, **Universal Server Selector**, named per game (for example `Universal Server Selector - cs2 - fra`). The app only ever adds or removes its own rules, and only for the game you're applying. Rules made by the older Deadlock Server Selector (group **Deadlock Server Selector**) are recognised as Deadlock's and replaced the next time you click **Apply**.
@@ -126,6 +126,8 @@ The all-in-one build leaves out .NET's translated resource packs and the unused 
 ## Adding a game
 
 Steam games that use the relay network are one entry in `src/UniversalServerSelector/Core/GameInfo.cs`: an id, name, exe, Steam folder and Steam app id. The game switcher, Settings card, presets and firewall rules all come from that list.
+
+Game icons are read from the game's exe on the user's PC. For a game that isn't installed, the app downloads the official desktop icon Steam publishes for it, using the `clienticon` hash from the game's Steam app info (`SteamClientIcon` in `GameInfo.cs`), and caches it. No game artwork is stored in this repository.
 
 ## Logo and icon
 

@@ -81,7 +81,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _intro.Completed += (_, _) => IntroLayer.Visibility = Visibility.Collapsed;
 
         SourceInitialized += (_, _) => UseRoundedCorners();
-        Loaded += async (_, _) =>
+        // Start the intro once the first frame is on screen (not on Loaded), so a slow start can't use up its time unseen.
+        ContentRendered += async (_, _) =>
         {
             PlayIntro();
             UpdateChecker.CleanUpOldVersion();
@@ -242,7 +243,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         UpdateStatusText = "Checking...";
         try
         {
-            _update = await UpdateChecker.CheckAsync();
+            _update = await Task.Run(() => UpdateChecker.CheckAsync());
         }
         catch (Exception ex)
         {
@@ -480,9 +481,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         SetBusy(true, $"Getting the {game.ShortName} server list from {game.Info.SourceName}...");
         try
         {
-            var load = game.Info.Source == RegionSource.SteamRelays
-                ? await SdrConfigClient.LoadAsync(game.Info.SdrAppId)
-                : await OverwatchRegions.LoadAsync();
+            // Download and parse off the UI thread (the Overwatch lists are large), so the intro and UI stay smooth.
+            var load = await Task.Run(() => game.Info.Source == RegionSource.SteamRelays
+                ? SdrConfigClient.LoadAsync(game.Info.SdrAppId)
+                : OverwatchRegions.LoadAsync());
             game.Blocked = await Task.Run(() => FirewallManager.GetBlocked(game.Info.Id));
             BuildItems(game, load.Pops);
             game.Loaded = true;

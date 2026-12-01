@@ -13,6 +13,7 @@ public sealed class GameState : INotifyPropertyChanged
     private readonly GameSettings _settings;
     private readonly Action _save;
     private string? _exePath;
+    private int _iconRequest;
 
     public GameState(GameInfo info, GameSettings settings, Action save)
     {
@@ -31,6 +32,9 @@ public sealed class GameState : INotifyPropertyChanged
     public string Name => Info.Name;
     public string ShortName => Info.ShortName;
     public string Badge => Info.Badge;
+
+    /// <summary>The game's own icon, read from its exe; null (letters shown instead) when the exe isn't found.</summary>
+    public System.Windows.Media.ImageSource? Icon { get; private set; }
 
     public List<PopItem> Items { get; } = new();
     public Dictionary<string, FirewallManager.BlockRule> Blocked { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -79,6 +83,8 @@ public sealed class GameState : INotifyPropertyChanged
     public void ResolveExe()
     {
         _exePath = GameLocator.IsValidExe(_settings.ExePath, Info) ? _settings.ExePath : GameLocator.FindExe(Info);
+        SetIcon(GameIcon.FromExe(_exePath));
+        if (Icon is null) _ = LoadSteamIconAsync(++_iconRequest);
         NotifyScope();
     }
 
@@ -88,6 +94,24 @@ public sealed class GameState : INotifyPropertyChanged
         _settings.ExePath = path;
         _save();
         ResolveExe();
+    }
+
+    /// <summary>When the exe isn't found, shows the game's Steam icon instead (unless the exe turned up meanwhile).</summary>
+    private async Task LoadSteamIconAsync(int request)
+    {
+        var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
+        var icon = await Task.Run(() => GameIcon.FromSteamAsync(Info));
+        if (icon is null) return;
+        await dispatcher.InvokeAsync(() =>
+        {
+            if (request == _iconRequest && Icon is null) SetIcon(icon);
+        });
+    }
+
+    private void SetIcon(System.Windows.Media.ImageSource? icon)
+    {
+        Icon = icon;
+        Notify(nameof(Icon));
     }
 
     private void NotifyScope()
